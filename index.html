@@ -3,54 +3,175 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>100日アプリチャレンジ</title>
+<title>100日チャレンジ図鑑</title>
+<meta name="description" content="プログラミング未経験から、毎日1個アプリを作って100日続ける記録です。">
 <style>
-  :root { --bg:#fffaf3; --ink:#3a3a3a; --sub:#8a8478; --card:#fff; --accent:#ff8fa3; --line:#f0e6d8; }
+  :root { --bg:#fffaf3; --ink:#33302c; --sub:#8a8478; --card:#ffffff; --line:#e9dcc8; --shadow:#e4d3b8;
+          --accent:#ff8fa3; --tool:#ffd166; --game:#8ecae6; --html:#b8e6cf; --py:#cdbdf0; --hl:#ffe08a; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#1e1c1a; --ink:#f1ece4; --sub:#a39d92; --card:#2a2724; --accent:#ff9db0; --line:#3a3631; }
+    :root { --bg:#1e1c1a; --ink:#f1ece4; --sub:#a39d92; --card:#2a2724; --line:#4a443d; --shadow:#14120f;
+            --accent:#ff9db0; --tool:#c99a2e; --game:#3f86a8; --html:#3f8f6e; --py:#7a63b8; --hl:#7a6320; }
   }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; line-height:1.6; }
-  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
-  h1 { margin:0 0 4px; font-size: 1.6rem; }
-  .lead { color:var(--sub); margin:0 0 24px; }
-  .progress { background:var(--line); border-radius:999px; height:12px; overflow:hidden; }
-  .bar { height:100%; background:var(--accent); width:0; transition:width .6s; }
-  .count { margin:8px 0 28px; font-weight:600; }
-  .grid { display:grid; gap:12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-  a.card { display:block; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; color:inherit; text-decoration:none; transition:transform .15s; }
-  a.card:hover { transform: translateY(-2px); }
-  .day { color:var(--accent); font-weight:700; font-size:.85rem; }
-  .title { font-weight:700; margin:2px 0; }
-  .desc { color:var(--sub); font-size:.9rem; margin:0; }
-  .date { color:var(--sub); font-size:.75rem; margin-top:8px; }
+  body { margin:0; background:var(--bg); color:var(--ink); line-height:1.6;
+         font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 36px 16px 72px; }
+  .eyebrow { color:var(--accent); font-weight:700; letter-spacing:.12em; font-size:.8rem; margin:0; }
+  h1 { margin:4px 0 12px; font-size: clamp(1.8rem, 6vw, 2.8rem); line-height:1.25; }
+  h1 mark { background: linear-gradient(transparent 60%, var(--hl) 60%); color:inherit; padding:0 .1em; }
+  .lead { color:var(--sub); margin:0 0 20px; max-width: 40em; }
+  .progress { background:var(--line); border-radius:999px; height:12px; overflow:hidden; max-width:520px; }
+  .bar { height:100%; background:var(--accent); width:0; transition:width .8s; border-radius:999px; }
+  .count { margin:8px 0 14px; font-weight:700; }
+  .tags { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 28px; padding:0; list-style:none; }
+  .tag { display:inline-block; border:2px solid var(--ink); border-radius:999px; padding:2px 12px; font-size:.82rem; font-weight:700; color:#33302c; }
+  .tag.tool { background:var(--tool); } .tag.game { background:var(--game); }
+  .tag.html { background:var(--html); } .tag.python { background:var(--py); }
+  .bar2 { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 18px; }
+  .bar2 button { font:inherit; font-size:.88rem; padding:6px 14px; border-radius:999px; border:2px solid var(--line);
+                 background:var(--card); color:var(--ink); cursor:pointer; }
+  .bar2 button[aria-pressed="true"] { border-color:var(--ink); background:var(--hl); }
+  .bar2 .sp { flex:1; }
+  .grid { display:grid; gap:16px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+  @media (min-width: 560px) { .grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } }
+  .card { perspective: 900px; }
+  .inner { position:relative; transform-style:preserve-3d; transition: transform .55s; height:100%; }
+  .card.flipped .inner { transform: rotateY(180deg); }
+  .face { background:var(--card); border:2px solid var(--ink); border-radius:16px; box-shadow: 4px 4px 0 var(--shadow);
+          backface-visibility:hidden; -webkit-backface-visibility:hidden; padding:10px; height:100%; display:flex; flex-direction:column; }
+  .back { position:absolute; inset:0; transform: rotateY(180deg); overflow:auto; }
+  .thumb { display:block; text-decoration:none; aspect-ratio: 4 / 3; border-radius:10px; overflow:hidden; border:2px solid var(--line); background:var(--line); }
+  .thumb img { width:100%; height:100%; object-fit:cover; object-position:center top; display:block; }
+  .ph { width:100%; height:100%; display:grid; place-items:center; font-weight:800; font-size:1.4rem; color:var(--sub);
+        background: repeating-linear-gradient(45deg, var(--line), var(--line) 8px, transparent 8px, transparent 16px); }
+  .no { color:var(--accent); font-weight:700; font-size:.8rem; letter-spacing:.1em; margin:8px 2px 0; }
+  .title { font-weight:800; margin:0 2px; font-size:1.02rem; line-height:1.35; }
+  .title a { color:inherit; text-decoration:none; }
+  .title a:hover { text-decoration:underline; }
+  .en { color:var(--sub); font-size:.72rem; letter-spacing:.08em; margin:0 2px 8px; }
+  .foot { margin-top:auto; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .foot .sp { flex:1; }
+  .xlink { font-size:.78rem; font-weight:700; text-decoration:none; color:#fff; background:#111; border-radius:999px; padding:3px 12px; }
+  .q { position:absolute; top:-8px; right:-8px; z-index:2; width:30px; height:30px; border-radius:50%; border:2px solid var(--ink);
+       background:var(--accent); color:#fff; font-weight:800; cursor:pointer; font-size:.95rem; padding:0; line-height:1; }
+  .back p { margin:6px 2px; font-size:.9rem; }
+  .back .desc { color:var(--sub); font-size:.82rem; }
+  .date { color:var(--sub); font-size:.72rem; margin:auto 2px 0; }
+  .empty { color:var(--sub); padding:24px 0; }
+  @media (prefers-reduced-motion: reduce) { .inner, .bar { transition:none; } }
 </style>
 </head>
 <body>
 <main>
-  <h1>🌱 100日アプリチャレンジ</h1>
-  <p class="lead">1日1個、アプリを作って100日続ける記録です。</p>
+  <p class="eyebrow">COMPLETE WORKS No.001-100</p>
+  <h1>100日チャレンジ<mark>図鑑</mark></h1>
+  <p class="lead">プログラミング未経験から、毎日1個アプリを作って100日続ける記録です。気になるカードを押して、触ってみてください。「?」を押すと、作ったときのひとことが見られます。</p>
   <div class="progress"><div class="bar" id="bar"></div></div>
   <p class="count" id="count"></p>
+  <ul class="tags" id="tags"></ul>
+
+  <div class="bar2" role="group" aria-label="絞り込みと並び順">
+    <button type="button" data-f="all" aria-pressed="true">すべて</button>
+    <button type="button" data-f="tool" aria-pressed="false">ツール</button>
+    <button type="button" data-f="game" aria-pressed="false">ゲーム</button>
+    <span class="sp"></span>
+    <button type="button" id="sort" aria-pressed="false">新しい順</button>
+  </div>
+
   <div class="grid" id="grid"></div>
 </main>
 <script src="apps.js"></script>
 <script>
-  var apps = window.APPS || [];
+  var apps = (window.APPS || []).slice();
+  var CAT = { tool: "ツール", game: "ゲーム" };
+  var filter = "all", newestFirst = true;
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function pad(n) { return String(n).padStart(3, "0"); }
+  function techClass(t) { return String(t || "").toLowerCase() === "python" ? "python" : "html"; }
+
+  // 上の進捗・内訳
+  var nTool = apps.filter(function (a) { return a.cat === "tool"; }).length;
+  var nGame = apps.filter(function (a) { return a.cat === "game"; }).length;
+  var nPy = apps.filter(function (a) { return techClass(a.tech) === "python"; }).length;
   document.getElementById("count").textContent = apps.length + " / 100 日";
-  requestAnimationFrame(function () { document.getElementById("bar").style.width = apps.length + "%"; });
-  var grid = document.getElementById("grid");
-  apps.slice().reverse().forEach(function (a) {
-    var d = String(a.day).padStart(3, "0");
-    var el = document.createElement("a");
-    el.className = "card";
-    el.href = "day-" + d + "/";
-    el.innerHTML = '<div class="day">Day ' + a.day + '</div><div class="title"></div><p class="desc"></p><div class="date"></div>';
-    el.querySelector(".title").textContent = a.title;
-    el.querySelector(".desc").textContent = a.desc;
-    el.querySelector(".date").textContent = a.date;
-    grid.appendChild(el);
+  requestAnimationFrame(function () { document.getElementById("bar").style.width = Math.min(apps.length, 100) + "%"; });
+  var tags = document.getElementById("tags");
+  [["tool", "ツール ×" + nTool], ["game", "ゲーム ×" + nGame], ["python", "Python ×" + nPy], ["html", "HTML ×" + (apps.length - nPy)]]
+    .forEach(function (t) { var li = el("li"); li.appendChild(el("span", "tag " + t[0], t[1])); tags.appendChild(li); });
+
+  function card(a) {
+    var d = pad(a.day), href = "day-" + d + "/";
+    var c = el("article", "card");
+    var inner = el("div", "inner");
+
+    var front = el("div", "face front");
+    var th = el("a", "thumb"); th.href = href; th.setAttribute("aria-label", a.title + "を開く");
+    if (a.thumb) {
+      var img = el("img"); img.src = a.thumb; img.alt = a.title + "の画面"; img.loading = "lazy";
+      img.onerror = function () { th.textContent = ""; th.appendChild(el("div", "ph", "Day " + a.day)); };
+      th.appendChild(img);
+    } else { th.appendChild(el("div", "ph", "Day " + a.day)); }
+    front.appendChild(th);
+    front.appendChild(el("p", "no", "No." + d));
+    var h = el("p", "title"); var l = el("a", null, a.title); l.href = href; h.appendChild(l);
+    front.appendChild(h);
+    front.appendChild(el("p", "en", a.en || ""));
+    var foot = el("div", "foot");
+    if (a.cat && CAT[a.cat]) foot.appendChild(el("span", "tag " + a.cat, CAT[a.cat]));
+    foot.appendChild(el("span", "tag " + techClass(a.tech), a.tech || "HTML"));
+    foot.appendChild(el("span", "sp"));
+    if (a.x) { var x = el("a", "xlink", "X ↗"); x.href = a.x; x.target = "_blank"; x.rel = "noopener noreferrer"; foot.appendChild(x); }
+    front.appendChild(foot);
+
+    var back = el("div", "face back");
+    back.appendChild(el("p", "no", "No." + d + " " + a.title));
+    back.appendChild(el("p", "desc", a.desc || ""));
+    back.appendChild(el("p", null, a.memo || "ひとことは、まだありません。"));
+    back.appendChild(el("p", "date", a.date || ""));
+
+    inner.appendChild(front); inner.appendChild(back); c.appendChild(inner);
+
+    var q = el("button", "q", "?"); q.type = "button"; q.setAttribute("aria-label", "作ったときのひとことを見る");
+    q.addEventListener("click", function () {
+      var on = c.classList.toggle("flipped");
+      q.textContent = on ? "×" : "?";
+      q.setAttribute("aria-label", on ? "表にもどす" : "作ったときのひとことを見る");
+    });
+    c.appendChild(q);
+    c.style.position = "relative";
+    return c;
+  }
+
+  function render() {
+    var grid = document.getElementById("grid");
+    grid.textContent = "";
+    var list = apps.filter(function (a) { return filter === "all" || a.cat === filter; })
+                   .sort(function (a, b) { return newestFirst ? b.day - a.day : a.day - b.day; });
+    if (!list.length) { grid.appendChild(el("p", "empty", "まだありません。")); return; }
+    list.forEach(function (a) { grid.appendChild(card(a)); });
+  }
+
+  document.querySelectorAll("[data-f]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      filter = b.getAttribute("data-f");
+      document.querySelectorAll("[data-f]").forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+      render();
+    });
   });
+  var sortBtn = document.getElementById("sort");
+  sortBtn.addEventListener("click", function () {
+    newestFirst = !newestFirst;
+    sortBtn.textContent = newestFirst ? "新しい順" : "番号順";
+    sortBtn.setAttribute("aria-pressed", newestFirst ? "false" : "true");
+    render();
+  });
+  render();
 </script>
 </body>
 </html>

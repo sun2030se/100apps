@@ -5,9 +5,11 @@
 ## 新しい日のアプリを作る手順
 1. `template/` を `day-NNN/`(3桁ゼロ埋め、例: `day-002`)にコピーする
 2. `day-NNN/index.html` を、その日のアプリに書き換える
-3. `apps.js` の末尾に1件追加する(day / title / desc / date)
-4. `README.md` の記録表に1行追加する
-5. コミットする(メッセージ例: `Day 2: シンプルタイマー`)
+3. サムネイル画像を作る: `node tools/make-thumb.js day-NNN [ボタンid] [待つ秒数] [写したい部分のセレクタ]`(`day-NNN/thumb.png` ができる。4:3)
+4. `apps.js` の末尾に1件追加する(day / date / title / en / desc / cat(tool か game) / tech(HTML か Python) / thumb / x / memo)
+5. `README.md` の記録表に1行追加する
+6. コミットする(メッセージ例: `Day 2: シンプルタイマー`)
+7. 投稿用の文を作る(X 用と Threads 用)。投稿後に、X の投稿URLを `apps.js` の `x` に入れる
 
 ## アプリのルール
 - 1アプリ = 1フォルダ = 基本は `index.html` 1ファイル(CSS・JSも同じファイルに書く)

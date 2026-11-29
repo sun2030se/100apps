@@ -3,74 +3,83 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>100日チャレンジ図鑑</title>
+<title>100日アプリチャレンジ記録</title>
 <meta name="description" content="プログラミング未経験から、毎日1個アプリを作って100日続ける記録です。">
 <style>
-  :root { --bg:#fffaf3; --ink:#33302c; --sub:#8a8478; --card:#ffffff; --line:#e9dcc8; --shadow:#e4d3b8;
-          --accent:#ff8fa3; --tool:#ffd166; --game:#8ecae6; --html:#b8e6cf; --py:#cdbdf0; --hl:#ffe08a; }
+  :root { --bg:#f4f7f9; --ink:#1f2933; --sub:#667385; --card:#ffffff; --line:#dbe3ea; --accent:#2a9d8f; --accent-soft:#d8f0ec;
+          --tool:#2a9d8f; --game:#e07a5f; --empty:#e6ecf1; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#1e1c1a; --ink:#f1ece4; --sub:#a39d92; --card:#2a2724; --line:#4a443d; --shadow:#14120f;
-            --accent:#ff9db0; --tool:#c99a2e; --game:#3f86a8; --html:#3f8f6e; --py:#7a63b8; --hl:#7a6320; }
+    :root { --bg:#14181c; --ink:#e8edf2; --sub:#95a1ae; --card:#1d2329; --line:#2e3740; --accent:#4cc2b2; --accent-soft:#1d3a37;
+            --tool:#4cc2b2; --game:#f0907a; --empty:#262e36; }
   }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); line-height:1.6;
+  body { margin:0; background:var(--bg); color:var(--ink); line-height:1.7;
          font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; }
-  main { max-width: 1040px; margin: 0 auto; padding: 36px 16px 72px; }
-  .eyebrow { color:var(--accent); font-weight:700; letter-spacing:.12em; font-size:.8rem; margin:0; }
-  h1 { margin:4px 0 12px; font-size: clamp(1.8rem, 6vw, 2.8rem); line-height:1.25; }
-  h1 mark { background: linear-gradient(transparent 60%, var(--hl) 60%); color:inherit; padding:0 .1em; }
-  .lead { color:var(--sub); margin:0 0 20px; max-width: 40em; }
-  .progress { background:var(--line); border-radius:999px; height:12px; overflow:hidden; max-width:520px; }
-  .bar { height:100%; background:var(--accent); width:0; transition:width .8s; border-radius:999px; }
-  .count { margin:8px 0 14px; font-weight:700; }
-  .tags { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 28px; padding:0; list-style:none; }
-  .tag { display:inline-block; border:2px solid var(--ink); border-radius:999px; padding:2px 12px; font-size:.82rem; font-weight:700; color:#33302c; }
-  .tag.tool { background:var(--tool); } .tag.game { background:var(--game); }
-  .tag.html { background:var(--html); } .tag.python { background:var(--py); }
-  .bar2 { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 18px; }
-  .bar2 button { font:inherit; font-size:.88rem; padding:6px 14px; border-radius:999px; border:2px solid var(--line);
-                 background:var(--card); color:var(--ink); cursor:pointer; }
-  .bar2 button[aria-pressed="true"] { border-color:var(--ink); background:var(--hl); }
-  .bar2 .sp { flex:1; }
-  .grid { display:grid; gap:16px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
-  @media (min-width: 560px) { .grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } }
-  .card { perspective: 900px; }
-  .inner { position:relative; transform-style:preserve-3d; transition: transform .55s; height:100%; }
-  .card.flipped .inner { transform: rotateY(180deg); }
-  .face { background:var(--card); border:2px solid var(--ink); border-radius:16px; box-shadow: 4px 4px 0 var(--shadow);
-          backface-visibility:hidden; -webkit-backface-visibility:hidden; padding:10px; height:100%; display:flex; flex-direction:column; }
-  .back { position:absolute; inset:0; transform: rotateY(180deg); overflow:auto; }
-  .thumb { display:block; text-decoration:none; aspect-ratio: 4 / 3; border-radius:10px; overflow:hidden; border:2px solid var(--line); background:var(--line); }
-  .thumb img { width:100%; height:100%; object-fit:cover; object-position:center top; display:block; }
-  .ph { width:100%; height:100%; display:grid; place-items:center; font-weight:800; font-size:1.4rem; color:var(--sub);
-        background: repeating-linear-gradient(45deg, var(--line), var(--line) 8px, transparent 8px, transparent 16px); }
-  .no { color:var(--accent); font-weight:700; font-size:.8rem; letter-spacing:.1em; margin:8px 2px 0; }
-  .title { font-weight:800; margin:0 2px; font-size:1.02rem; line-height:1.35; }
-  .title a { color:inherit; text-decoration:none; }
-  .title a:hover { text-decoration:underline; }
-  .en { color:var(--sub); font-size:.72rem; letter-spacing:.08em; margin:0 2px 8px; }
-  .foot { margin-top:auto; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
-  .foot .sp { flex:1; }
-  .xlink { font-size:.78rem; font-weight:700; text-decoration:none; color:#fff; background:#111; border-radius:999px; padding:3px 12px; }
-  .q { position:absolute; top:-8px; right:-8px; z-index:2; width:30px; height:30px; border-radius:50%; border:2px solid var(--ink);
-       background:var(--accent); color:#fff; font-weight:800; cursor:pointer; font-size:.95rem; padding:0; line-height:1; }
-  .back p { margin:6px 2px; font-size:.9rem; }
-  .back .desc { color:var(--sub); font-size:.82rem; }
-  .date { color:var(--sub); font-size:.72rem; margin:auto 2px 0; }
-  .empty { color:var(--sub); padding:24px 0; }
-  @media (prefers-reduced-motion: reduce) { .inner, .bar { transition:none; } }
+  main { max-width: 720px; margin: 0 auto; padding: 40px 16px 80px; }
+
+  header .eyebrow { color:var(--sub); font-size:.78rem; letter-spacing:.14em; margin:0 0 4px; }
+  h1 { margin:0 0 10px; font-size: clamp(1.6rem, 5.5vw, 2.2rem); line-height:1.3; font-weight:800; }
+  h1 span { color:var(--accent); }
+  .lead { color:var(--sub); margin:0 0 28px; }
+
+  .summary { display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; margin:0 0 14px; }
+  .big { font-size:2.4rem; font-weight:800; line-height:1; }
+  .big small { font-size:1rem; font-weight:600; color:var(--sub); margin-left:4px; }
+  .stats { color:var(--sub); font-size:.9rem; }
+
+  .cells { display:grid; grid-template-columns: repeat(10, 1fr); gap:5px; margin:0 0 32px; max-width:380px; padding:0; list-style:none; }
+  .cells li { aspect-ratio:1; border-radius:4px; background:var(--empty); position:relative; }
+  .cells li.done { background:var(--accent); }
+  .cells li a { position:absolute; inset:0; border-radius:4px; }
+  .cells li a:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+
+  .tabs { display:flex; gap:18px; align-items:center; border-bottom:1px solid var(--line); margin:0 0 22px; }
+  .tabs button { font:inherit; font-size:.92rem; background:none; border:0; padding:8px 0; color:var(--sub); cursor:pointer;
+                 border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .tabs button[aria-pressed="true"] { color:var(--ink); border-bottom-color:var(--accent); font-weight:700; }
+  .tabs .sp { flex:1; }
+
+  .log { list-style:none; margin:0; padding:0 0 0 22px; border-left:2px solid var(--line); }
+  .entry { position:relative; padding:0 0 22px; }
+  .entry::before { content:""; position:absolute; left:-30px; top:6px; width:14px; height:14px; border-radius:50%;
+                   background:var(--accent); border:3px solid var(--bg); box-shadow:0 0 0 2px var(--accent); }
+  .meta { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:baseline; margin:0 0 6px; font-size:.85rem; color:var(--sub); }
+  .meta strong { color:var(--accent); font-size:1rem; }
+  .box { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; display:grid; gap:14px; }
+  @media (min-width: 600px) { .box { grid-template-columns: 1fr 200px; align-items:start; } }
+  .box h2 { margin:0 0 4px; font-size:1.15rem; line-height:1.4; }
+  .box h2 a { color:inherit; text-decoration:none; }
+  .box h2 a:hover { text-decoration:underline; }
+  .box p { margin:0 0 8px; }
+  .memo { color:var(--sub); font-size:.9rem; border-left:3px solid var(--accent-soft); padding-left:10px; }
+  .labels { display:flex; gap:12px; font-size:.8rem; color:var(--sub); margin:0 0 10px; }
+  .labels span::before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; background:var(--sub); }
+  .labels .tool::before { background:var(--tool); } .labels .game::before { background:var(--game); }
+  .links { display:flex; gap:16px; font-size:.9rem; }
+  .links a { color:var(--accent); font-weight:700; text-decoration:none; }
+  .links a:hover { text-decoration:underline; }
+  .thumb { display:block; text-decoration:none; aspect-ratio:4/3; border-radius:8px; overflow:hidden; background:var(--empty); }
+  .thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+  .ph { width:100%; height:100%; display:grid; place-items:center; color:var(--sub); font-weight:700; }
+  .empty { color:var(--sub); padding:12px 0; }
+  @media (prefers-reduced-motion: no-preference) { .entry .box { transition: box-shadow .2s; } .entry .box:hover { box-shadow:0 4px 14px rgba(0,0,0,.08); } }
 </style>
 </head>
 <body>
 <main>
-  <p class="eyebrow">COMPLETE WORKS No.001-100</p>
-  <h1>100日チャレンジ<mark>図鑑</mark></h1>
-  <p class="lead">プログラミング未経験から、毎日1個アプリを作って100日続ける記録です。気になるカードを押して、触ってみてください。「?」を押すと、作ったときのひとことが見られます。</p>
-  <div class="progress"><div class="bar" id="bar"></div></div>
-  <p class="count" id="count"></p>
-  <ul class="tags" id="tags"></ul>
+  <header>
+    <p class="eyebrow">DAILY LOG</p>
+    <h1>100日アプリチャレンジ<span>記録</span></h1>
+    <p class="lead">プログラミング未経験から、毎日1個アプリを作って100日続けます。作ったものを、日ごとに記録しています。</p>
+  </header>
 
-  <div class="bar2" role="group" aria-label="絞り込みと並び順">
+  <div class="summary">
+    <div class="big" id="big"></div>
+    <div class="stats" id="stats"></div>
+  </div>
+  <ul class="cells" id="cells" aria-label="100日の進み具合"></ul>
+
+  <div class="tabs" role="group" aria-label="絞り込みと並び順">
     <button type="button" data-f="all" aria-pressed="true">すべて</button>
     <button type="button" data-f="tool" aria-pressed="false">ツール</button>
     <button type="button" data-f="game" aria-pressed="false">ゲーム</button>
@@ -78,7 +87,7 @@
     <button type="button" id="sort" aria-pressed="false">新しい順</button>
   </div>
 
-  <div class="grid" id="grid"></div>
+  <ol class="log" id="log"></ol>
 </main>
 <script src="apps.js"></script>
 <script>
@@ -93,68 +102,72 @@
     return e;
   }
   function pad(n) { return String(n).padStart(3, "0"); }
-  function techClass(t) { return String(t || "").toLowerCase() === "python" ? "python" : "html"; }
+  function isPy(a) { return String(a.tech || "").toLowerCase() === "python"; }
 
-  // 上の進捗・内訳
+  // 上のまとめ
   var nTool = apps.filter(function (a) { return a.cat === "tool"; }).length;
   var nGame = apps.filter(function (a) { return a.cat === "game"; }).length;
-  var nPy = apps.filter(function (a) { return techClass(a.tech) === "python"; }).length;
-  document.getElementById("count").textContent = apps.length + " / 100 日";
-  requestAnimationFrame(function () { document.getElementById("bar").style.width = Math.min(apps.length, 100) + "%"; });
-  var tags = document.getElementById("tags");
-  [["tool", "ツール ×" + nTool], ["game", "ゲーム ×" + nGame], ["python", "Python ×" + nPy], ["html", "HTML ×" + (apps.length - nPy)]]
-    .forEach(function (t) { var li = el("li"); li.appendChild(el("span", "tag " + t[0], t[1])); tags.appendChild(li); });
+  var nPy = apps.filter(isPy).length;
+  document.getElementById("big").innerHTML = apps.length + "<small>/ 100 日</small>";
+  document.getElementById("stats").textContent = "ツール " + nTool + " ・ ゲーム " + nGame + " ・ HTML " + (apps.length - nPy) + " ・ Python " + nPy;
 
-  function card(a) {
-    var d = pad(a.day), href = "day-" + d + "/";
-    var c = el("article", "card");
-    var inner = el("div", "inner");
+  // 100マス
+  var done = {};
+  apps.forEach(function (a) { done[a.day] = a; });
+  var cells = document.getElementById("cells");
+  for (var d = 1; d <= 100; d++) {
+    var li = el("li");
+    if (done[d]) {
+      li.className = "done";
+      var a = el("a"); a.href = "day-" + pad(d) + "/"; a.setAttribute("aria-label", "Day " + d + " " + done[d].title);
+      a.title = "Day " + d + ": " + done[d].title; li.appendChild(a);
+    }
+    cells.appendChild(li);
+  }
 
-    var front = el("div", "face front");
+  function entry(a) {
+    var href = "day-" + pad(a.day) + "/";
+    var li = el("li", "entry");
+    var meta = el("div", "meta");
+    meta.appendChild(el("strong", null, "Day " + a.day));
+    meta.appendChild(el("span", null, a.date || ""));
+    li.appendChild(meta);
+
+    var box = el("div", "box");
+    var text = el("div");
+    var h = el("h2"); var l = el("a", null, a.title); l.href = href; h.appendChild(l);
+    text.appendChild(h);
+    var labels = el("div", "labels");
+    if (a.cat && CAT[a.cat]) labels.appendChild(el("span", a.cat, CAT[a.cat]));
+    labels.appendChild(el("span", null, isPy(a) ? "Python" : "HTML"));
+    text.appendChild(labels);
+    if (a.desc) text.appendChild(el("p", null, a.desc));
+    if (a.memo) text.appendChild(el("p", "memo", a.memo));
+    var links = el("div", "links");
+    var play = el("a", null, "遊んでみる →"); play.href = href; links.appendChild(play);
+    if (a.x) { var x = el("a", null, "X の投稿 ↗"); x.href = a.x; x.target = "_blank"; x.rel = "noopener noreferrer"; links.appendChild(x); }
+    text.appendChild(links);
+    box.appendChild(text);
+
     var th = el("a", "thumb"); th.href = href; th.setAttribute("aria-label", a.title + "を開く");
     if (a.thumb) {
       var img = el("img"); img.src = a.thumb; img.alt = a.title + "の画面"; img.loading = "lazy";
       img.onerror = function () { th.textContent = ""; th.appendChild(el("div", "ph", "Day " + a.day)); };
       th.appendChild(img);
     } else { th.appendChild(el("div", "ph", "Day " + a.day)); }
-    front.appendChild(th);
-    front.appendChild(el("p", "no", "No." + d));
-    var h = el("p", "title"); var l = el("a", null, a.title); l.href = href; h.appendChild(l);
-    front.appendChild(h);
-    front.appendChild(el("p", "en", a.en || ""));
-    var foot = el("div", "foot");
-    if (a.cat && CAT[a.cat]) foot.appendChild(el("span", "tag " + a.cat, CAT[a.cat]));
-    foot.appendChild(el("span", "tag " + techClass(a.tech), a.tech || "HTML"));
-    foot.appendChild(el("span", "sp"));
-    if (a.x) { var x = el("a", "xlink", "X ↗"); x.href = a.x; x.target = "_blank"; x.rel = "noopener noreferrer"; foot.appendChild(x); }
-    front.appendChild(foot);
+    box.appendChild(th);
 
-    var back = el("div", "face back");
-    back.appendChild(el("p", "no", "No." + d + " " + a.title));
-    back.appendChild(el("p", "desc", a.desc || ""));
-    back.appendChild(el("p", null, a.memo || "ひとことは、まだありません。"));
-    back.appendChild(el("p", "date", a.date || ""));
-
-    inner.appendChild(front); inner.appendChild(back); c.appendChild(inner);
-
-    var q = el("button", "q", "?"); q.type = "button"; q.setAttribute("aria-label", "作ったときのひとことを見る");
-    q.addEventListener("click", function () {
-      var on = c.classList.toggle("flipped");
-      q.textContent = on ? "×" : "?";
-      q.setAttribute("aria-label", on ? "表にもどす" : "作ったときのひとことを見る");
-    });
-    c.appendChild(q);
-    c.style.position = "relative";
-    return c;
+    li.appendChild(box);
+    return li;
   }
 
   function render() {
-    var grid = document.getElementById("grid");
-    grid.textContent = "";
+    var log = document.getElementById("log");
+    log.textContent = "";
     var list = apps.filter(function (a) { return filter === "all" || a.cat === filter; })
                    .sort(function (a, b) { return newestFirst ? b.day - a.day : a.day - b.day; });
-    if (!list.length) { grid.appendChild(el("p", "empty", "まだありません。")); return; }
-    list.forEach(function (a) { grid.appendChild(card(a)); });
+    if (!list.length) { var li = el("li", "empty", "まだありません。"); log.appendChild(li); return; }
+    list.forEach(function (a) { log.appendChild(entry(a)); });
   }
 
   document.querySelectorAll("[data-f]").forEach(function (b) {
@@ -167,7 +180,7 @@
   var sortBtn = document.getElementById("sort");
   sortBtn.addEventListener("click", function () {
     newestFirst = !newestFirst;
-    sortBtn.textContent = newestFirst ? "新しい順" : "番号順";
+    sortBtn.textContent = newestFirst ? "新しい順" : "古い順";
     sortBtn.setAttribute("aria-pressed", newestFirst ? "false" : "true");
     render();
   });

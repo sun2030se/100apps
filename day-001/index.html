@@ -5,28 +5,63 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>今日の運勢ガチャ</title>
 <style>
-  :root { --bg:#fffaf3; --ink:#3a3a3a; --sub:#8a8478; --accent:#ff8fa3; --card:#fff; --line:#f0e6d8; }
+  :root { --bg:#fffaf3; --ink:#3a3a3a; --sub:#8a8478; --accent:#ff8fa3; --card:#fff; --line:#f0e6d8;
+          --wood:#c98b52; --wood-dark:#9c6637; --drum:#fff4dc; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#1e1c1a; --ink:#f1ece4; --sub:#a39d92; --accent:#ff9db0; --card:#2a2724; --line:#3a3631; }
+    :root { --bg:#1e1c1a; --ink:#f1ece4; --sub:#a39d92; --accent:#ff9db0; --card:#2a2724; --line:#3a3631;
+            --wood:#b07a45; --wood-dark:#7e5028; --drum:#3b3328; }
   }
   * { box-sizing: border-box; }
-  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--ink); font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--ink);
+         font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; }
   main { width:100%; max-width:480px; padding:24px 16px; text-align:center; }
   h1 { font-size:1.5rem; margin:0 0 8px; }
+  p.lead { margin:0 0 8px; }
+  .stage { position:relative; width:100%; max-width:320px; margin:0 auto; }
+  svg { width:100%; height:auto; display:block; overflow:visible; }
   button { background:var(--accent); color:#fff; border:0; border-radius:999px; padding:14px 36px; font-size:1.1rem; cursor:pointer; }
   button:active { transform: scale(.96); }
-  .result { margin:28px 0 0; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:24px; min-height:150px; }
+  button:disabled { opacity:.55; cursor:default; transform:none; }
+  .result { margin:20px 0 0; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px;
+            min-height:132px; opacity:0; transform: translateY(12px) scale(.96); transition: opacity .5s, transform .5s; }
+  .result.show { opacity:1; transform:none; }
   .rank { font-size:2.4rem; font-weight:800; }
   .swatch { display:inline-block; width:18px; height:18px; border-radius:50%; vertical-align:middle; margin-right:6px; border:1px solid var(--line); }
-  .back { display:block; margin-top:32px; color:var(--sub); font-size:.85rem; }
+  .back { display:block; margin-top:28px; color:var(--sub); font-size:.85rem; }
+  .confetti { position:fixed; top:-12px; width:10px; height:14px; border-radius:2px; pointer-events:none; z-index:10; }
 </style>
 </head>
 <body>
 <main>
   <h1>🎰 今日の運勢ガチャ</h1>
-  <p>ボタンを押して、今日の運勢を占おう。</p>
-  <button id="btn">ガチャを回す</button>
-  <div class="result" id="result" aria-live="polite">まだ引いていません</div>
+  <p class="lead">ガラガラを回して、今日の運勢を占おう。</p>
+
+  <div class="stage">
+    <svg viewBox="0 0 300 310" role="img" aria-label="ガラガラ抽選器">
+      <!-- 受け皿 -->
+      <rect x="95" y="268" width="110" height="26" rx="13" fill="var(--wood-dark)"/>
+      <rect x="101" y="262" width="98" height="20" rx="10" fill="var(--wood)"/>
+      <!-- 台 -->
+      <rect x="52" y="232" width="196" height="22" rx="8" fill="var(--wood-dark)"/>
+      <rect x="62" y="150" width="14" height="86" rx="5" fill="var(--wood)"/>
+      <rect x="224" y="150" width="14" height="86" rx="5" fill="var(--wood)"/>
+      <!-- 出口 -->
+      <path d="M130 196 L170 196 L162 226 L138 226 Z" fill="var(--wood-dark)"/>
+      <!-- ドラム(回転する) -->
+      <g id="drum" style="transform-origin:150px 120px">
+        <circle cx="150" cy="120" r="88" fill="var(--drum)" stroke="var(--wood)" stroke-width="10"/>
+        <g id="inner"></g>
+        <circle cx="150" cy="120" r="11" fill="var(--wood)"/>
+        <rect x="150" y="114" width="118" height="12" rx="6" fill="var(--wood)"/>
+        <circle cx="268" cy="120" r="12" fill="var(--accent)"/>
+      </g>
+      <!-- 出てくる玉 -->
+      <circle id="ball" cx="150" cy="206" r="14" fill="#fff" stroke="rgba(0,0,0,.2)" stroke-width="2" opacity="0"/>
+    </svg>
+  </div>
+
+  <button id="btn">ガラガラを回す</button>
+  <div class="result" id="result" aria-live="polite"></div>
   <a class="back" href="../">← 一覧にもどる</a>
 </main>
 <script>
@@ -43,14 +78,96 @@
     { name: "ラベンダー", code: "#b8a1e3" }
   ];
   function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
-  document.getElementById("btn").addEventListener("click", function () {
+
+  var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var speed = reduce ? 0.25 : 1;
+  var NS = "http://www.w3.org/2000/svg";
+
+  // ドラムの中に玉を並べる
+  var inner = document.getElementById("inner");
+  var balls = [];
+  for (var i = 0; i < 9; i++) {
+    var a = (i / 9) * Math.PI * 2, r = i % 2 ? 40 : 18 + (i % 3) * 6;
+    var c = document.createElementNS(NS, "circle");
+    c.setAttribute("cx", 150 + Math.cos(a) * r);
+    c.setAttribute("cy", 120 + Math.sin(a) * r);
+    c.setAttribute("r", 12);
+    c.setAttribute("fill", colors[i % colors.length].code);
+    c.setAttribute("stroke", "rgba(0,0,0,.15)");
+    c.setAttribute("stroke-width", 1.5);
+    inner.appendChild(c);
+    balls.push(c);
+  }
+
+  var drum = document.getElementById("drum");
+  var ball = document.getElementById("ball");
+  var btn = document.getElementById("btn");
+  var box = document.getElementById("result");
+
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms * speed); }); }
+
+  function confetti() {
+    if (reduce) return;
+    for (var i = 0; i < 28; i++) {
+      var d = document.createElement("div");
+      d.className = "confetti";
+      d.style.left = Math.random() * 100 + "vw";
+      d.style.background = colors[i % colors.length].code;
+      document.body.appendChild(d);
+      var an = d.animate([
+        { transform: "translateY(0) rotate(0deg)", opacity: 1 },
+        { transform: "translateY(" + (window.innerHeight + 40) + "px) rotate(" + (360 + Math.random() * 360) + "deg)", opacity: 1 }
+      ], { duration: 1800 + Math.random() * 1200, delay: Math.random() * 400, easing: "ease-in" });
+      an.onfinish = (function (el) { return function () { el.remove(); }; })(d);
+    }
+  }
+
+  btn.addEventListener("click", function () {
+    btn.disabled = true;
+    box.classList.remove("show");
+    ball.setAttribute("opacity", 0);
+
     var f = pick(fortunes), c = pick(colors);
-    var box = document.getElementById("result");
-    box.innerHTML = '<div class="rank"></div><p class="m"></p><p>ラッキーカラー: <span class="swatch"></span><span class="c"></span></p>';
-    box.querySelector(".rank").textContent = f.rank;
-    box.querySelector(".m").textContent = f.msg;
-    box.querySelector(".swatch").style.background = c.code;
-    box.querySelector(".c").textContent = c.name;
+
+    // ガラガラ回す
+    drum.animate(
+      [{ transform: "rotate(0deg)" }, { transform: "rotate(1080deg)" }],
+      { duration: 2600 * speed, easing: "ease-in-out" }
+    );
+    balls.forEach(function (b) {
+      b.animate(
+        [{ transform: "translate(0,0)" }, { transform: "translate(" + (Math.random() * 8 - 4) + "px," + (Math.random() * 8 - 4) + "px)" }],
+        { duration: 120, iterations: Math.max(2, Math.floor(2600 * speed / 120)), direction: "alternate" }
+      );
+    });
+
+    wait(2700).then(function () {
+      // 玉が出てくる
+      ball.setAttribute("fill", c.code);
+      ball.setAttribute("opacity", 1);
+      var drop = ball.animate([
+        { transform: "translateY(0)",   offset: 0,    easing: "ease-in" },
+        { transform: "translateY(62px)", offset: 0.55, easing: "ease-out" },
+        { transform: "translateY(48px)", offset: 0.75, easing: "ease-in" },
+        { transform: "translateY(62px)", offset: 1 }
+      ], { duration: 900 * speed, fill: "forwards" });
+      return drop.finished;
+    }).then(function () {
+      return wait(300);
+    }).then(function () {
+      // 運勢発表
+      box.innerHTML = '<div class="rank"></div><p class="m"></p><p>ラッキーカラー: <span class="swatch"></span><span class="c"></span></p>';
+      box.querySelector(".rank").textContent = f.rank;
+      box.querySelector(".m").textContent = f.msg;
+      box.querySelector(".swatch").style.background = c.code;
+      box.querySelector(".c").textContent = c.name;
+      box.classList.add("show");
+      ball.animate([{ transform: "translateY(62px) scale(1)" }, { transform: "translateY(62px) scale(1.35)" }, { transform: "translateY(62px) scale(1)" }],
+                   { duration: 500 * speed });
+      if (f.rank === "大吉") confetti();
+      btn.textContent = "もう一度回す";
+      btn.disabled = false;
+    });
   });
 </script>
 </body>

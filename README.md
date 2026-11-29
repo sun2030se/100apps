@@ -3,13 +3,14 @@
 1日1個、アプリを作って100日続けるチャレンジです。
 
 - スタート日: 2026-11-29
-- 一覧ページ: [`index.html`](index.html)(公開すると、全アプリのリンク集になります)
+- 一覧ページ(図鑑): https://sin-myself.github.io/100apps/
 
 ## 記録
 
 | Day | 日付 | アプリ | 一言メモ |
 |---|---|---|---|
 | 1 | 2026-11-29 | [今日の運勢ガチャ](day-001/) | |
+| 2 | 2026-11-29 | [シンプルタイマー](day-002/) | |
 
 ## 1週間目の予定
 
@@ -31,5 +32,5 @@
 
 ## 公開(GitHub Pages)
 
-公開URL: https://shin0912t.github.io/100apps/
+公開URL: https://sin-myself.github.io/100apps/
 設定は GitHub の Settings → Pages で、Source を「Deploy from a branch」、Branch を `main` / `/ (root)` にします。

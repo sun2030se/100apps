@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>シンプルタイマー</title>
+<style>
+  :root { --bg:#fffaf3; --ink:#3a3a3a; --sub:#8a8478; --accent:#ff8fa3; --card:#fff; --line:#f0e6d8; --chip:#f6ede0; --done:#7fd8be; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1e1c1a; --ink:#f1ece4; --sub:#a39d92; --accent:#ff9db0; --card:#2a2724; --line:#3a3631; --chip:#35312d; --done:#5fbfa3; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--ink); font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  main { width:100%; max-width:480px; padding:24px 16px; text-align:center; }
+  h1 { font-size:1.5rem; margin:0 0 4px; }
+  .lead { color:var(--sub); margin:0 0 20px; font-size:.9rem; }
+
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:20px 16px; }
+  .display { font-size:clamp(3.4rem, 18vw, 5rem); font-weight:800; font-variant-numeric: tabular-nums; letter-spacing:.02em; line-height:1.1; }
+  .status { min-height:1.6em; color:var(--sub); font-size:.9rem; margin:4px 0 12px; }
+  .meter { background:var(--line); border-radius:999px; height:10px; overflow:hidden; margin-bottom:20px; }
+  .meter > div { height:100%; width:100%; background:var(--accent); transform-origin:left; transition:transform .25s linear; }
+  .done .display { color:var(--done); animation: blink .8s ease-in-out infinite; }
+  .done .status { color:var(--ink); font-weight:700; }
+  @keyframes blink { 50% { opacity:.35; } }
+  @media (prefers-reduced-motion: reduce) { .done .display { animation:none; } }
+
+  .setter { display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:12px; }
+  .setter input { width:5em; font:inherit; font-size:1.3rem; text-align:center; padding:8px 4px; border:1px solid var(--line); border-radius:12px; background:var(--bg); color:var(--ink); }
+  .setter label { color:var(--sub); font-size:.9rem; }
+  .presets { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-bottom:20px; }
+  .chip { background:var(--chip); color:var(--ink); border:0; border-radius:999px; padding:8px 16px; font:inherit; font-size:.95rem; cursor:pointer; }
+  .actions { display:flex; justify-content:center; gap:12px; }
+  .actions button { border:0; border-radius:999px; padding:14px 32px; font:inherit; font-size:1.1rem; cursor:pointer; }
+  #start { background:var(--accent); color:#fff; min-width:9em; font-weight:700; }
+  #reset { background:var(--chip); color:var(--ink); }
+  button:active { transform: scale(.96); }
+  button:disabled { opacity:.45; cursor:default; }
+  button:focus-visible, input:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  .back { display:block; margin-top:32px; color:var(--sub); font-size:.85rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>⏱️ シンプルタイマー</h1>
+  <p class="lead">時間をえらんで、スタートを押すだけ。</p>
+
+  <div class="panel" id="panel">
+    <div class="display" id="display" aria-live="off">05:00</div>
+    <div class="status" id="status" aria-live="polite">時間をえらんでください</div>
+    <div class="meter" aria-hidden="true"><div id="meterBar"></div></div>
+
+    <div class="setter">
+      <input id="min" type="number" inputmode="numeric" min="0" max="999" value="5" aria-label="分">
+      <label for="min">分</label>
+      <input id="sec" type="number" inputmode="numeric" min="0" max="59" value="0" aria-label="秒">
+      <label for="sec">秒</label>
+    </div>
+    <div class="presets" id="presets">
+      <button class="chip" type="button" data-sec="60">1分</button>
+      <button class="chip" type="button" data-sec="180">3分</button>
+      <button class="chip" type="button" data-sec="300">5分</button>
+      <button class="chip" type="button" data-sec="600">10分</button>
+      <button class="chip" type="button" data-sec="1500">25分</button>
+    </div>
+
+    <div class="actions">
+      <button id="start" type="button">スタート</button>
+      <button id="reset" type="button">リセット</button>
+    </div>
+  </div>
+
+  <a class="back" href="../">← 一覧にもどる</a>
+</main>
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+  var panel = $("panel"), display = $("display"), statusEl = $("status"), meterBar = $("meterBar");
+  var minEl = $("min"), secEl = $("sec"), startBtn = $("start"), resetBtn = $("reset");
+  var baseTitle = document.title;
+
+  var state = "idle";     // idle(準備) / running(動作中) / paused(一時停止) / done(終了)
+  var totalMs = 300000;   // 設定した時間
+  var remainMs = 300000;  // のこり時間
+  var endAt = 0;          // 終わる時刻(動作中のみ)
+  var timerId = null;
+  var audioCtx = null;
+
+  function two(n) { return String(n).padStart(2, "0"); }
+  function format(ms) {
+    var s = Math.ceil(ms / 1000);
+    var m = Math.floor(s / 60);
+    return (m >= 100 ? m : two(m)) + ":" + two(s % 60);
+  }
+  function readInputs() {
+    var m = Math.max(0, Math.min(999, parseInt(minEl.value, 10) || 0));
+    var s = Math.max(0, Math.min(59, parseInt(secEl.value, 10) || 0));
+    return (m * 60 + s) * 1000;
+  }
+  function writeInputs(ms) {
+    var s = Math.round(ms / 1000);
+    minEl.value = Math.floor(s / 60);
+    secEl.value = s % 60;
+  }
+
+  function draw() {
+    display.textContent = format(remainMs);
+    meterBar.style.transform = "scaleX(" + (totalMs ? remainMs / totalMs : 0) + ")";
+    document.title = state === "running" || state === "paused" ? format(remainMs) + " - " + baseTitle : baseTitle;
+    panel.classList.toggle("done", state === "done");
+    var editing = state === "idle" || state === "done";
+    minEl.disabled = secEl.disabled = !editing;
+    Array.prototype.forEach.call(document.querySelectorAll(".chip"), function (b) { b.disabled = !editing; });
+    startBtn.textContent = state === "running" ? "一時停止" : state === "paused" ? "つづける" : "スタート";
+    statusEl.textContent = {
+      idle: "時間をえらんでください",
+      running: "計測中…",
+      paused: "一時停止中",
+      done: "時間です!"
+    }[state];
+  }
+
+  // 音(ブラウザの決まりで、ボタンを押したあとでないと鳴らせません)
+  function beep(times) {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      for (var i = 0; i < times; i++) {
+        var t = audioCtx.currentTime + i * 0.5;
+        var osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.type = "sine"; osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.4, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(t); osc.stop(t + 0.4);
+      }
+    } catch (e) { /* 音が出せなくても、画面の表示は動きます */ }
+    if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+  }
+
+  function tick() {
+    remainMs = Math.max(0, endAt - Date.now());
+    if (remainMs <= 0) { finish(); return; }
+    draw();
+  }
+  function finish() {
+    clearInterval(timerId);
+    state = "done";
+    remainMs = 0;
+    draw();
+    beep(4);
+  }
+
+  function start() {
+    if (state === "idle" || state === "done") {
+      totalMs = remainMs = readInputs();
+      if (totalMs <= 0) { statusEl.textContent = "1秒以上にしてください"; return; }
+    }
+    // スタートのボタンを押した瞬間に、音を使えるようにしておく
+    try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch (e) {}
+    endAt = Date.now() + remainMs;
+    state = "running";
+    clearInterval(timerId);
+    timerId = setInterval(tick, 200);
+    draw();
+  }
+  function pause() {
+    clearInterval(timerId);
+    remainMs = Math.max(0, endAt - Date.now());
+    state = "paused";
+    draw();
+  }
+  function reset() {
+    clearInterval(timerId);
+    state = "idle";
+    totalMs = remainMs = readInputs() || 300000;
+    draw();
+  }
+
+  startBtn.addEventListener("click", function () { state === "running" ? pause() : start(); });
+  resetBtn.addEventListener("click", reset);
+  $("presets").addEventListener("click", function (e) {
+    var sec = e.target.dataset && e.target.dataset.sec;
+    if (!sec) return;
+    writeInputs(sec * 1000);
+    reset();
+  });
+  [minEl, secEl].forEach(function (inp) { inp.addEventListener("input", function () { if (state === "idle" || state === "done") { state = "idle"; totalMs = remainMs = readInputs(); draw(); } }); });
+
+  reset();
+</script>
+</body>
+</html>

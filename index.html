@@ -3,54 +3,207 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>100日アプリチャレンジ</title>
+<title>100日アプリチャレンジ 図鑑</title>
+<meta name="description" content="1日1個、アプリを作って100日続けるチャレンジの図鑑です。">
 <style>
-  :root { --bg:#fffaf3; --ink:#3a3a3a; --sub:#8a8478; --card:#fff; --accent:#ff8fa3; --line:#f0e6d8; }
+  :root { --bg:#fffaf3; --ink:#3a3a3a; --sub:#8a8478; --card:#fff; --accent:#ff8fa3; --line:#f0e6d8; --chip:#f6ede0; --locked:#f3ece1; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#1e1c1a; --ink:#f1ece4; --sub:#a39d92; --card:#2a2724; --accent:#ff9db0; --line:#3a3631; }
+    :root { --bg:#1e1c1a; --ink:#f1ece4; --sub:#a39d92; --card:#2a2724; --accent:#ff9db0; --line:#3a3631; --chip:#35312d; --locked:#26231f; }
   }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; line-height:1.6; }
-  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
   h1 { margin:0 0 4px; font-size: 1.6rem; }
+  h2 { font-size:1rem; margin:40px 0 12px; color:var(--sub); }
   .lead { color:var(--sub); margin:0 0 24px; }
   .progress { background:var(--line); border-radius:999px; height:12px; overflow:hidden; }
   .bar { height:100%; background:var(--accent); width:0; transition:width .6s; }
-  .count { margin:8px 0 28px; font-weight:600; }
-  .grid { display:grid; gap:12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-  a.card { display:block; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; color:inherit; text-decoration:none; transition:transform .15s; }
-  a.card:hover { transform: translateY(-2px); }
-  .day { color:var(--accent); font-weight:700; font-size:.85rem; }
-  .title { font-weight:700; margin:2px 0; }
-  .desc { color:var(--sub); font-size:.9rem; margin:0; }
-  .date { color:var(--sub); font-size:.75rem; margin-top:8px; }
+  .count { margin:8px 0 20px; font-weight:600; }
+
+  /* 絞りこみ */
+  .filters { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 8px; }
+  .filters .label { color:var(--sub); font-size:.8rem; margin-right:2px; }
+  .chip { background:var(--chip); color:var(--ink); border:0; border-radius:999px; padding:4px 12px; font:inherit; font-size:.85rem; cursor:pointer; }
+  .chip[aria-pressed="true"] { background:var(--accent); color:#fff; font-weight:700; }
+
+  /* 図鑑カード */
+  .grid { display:grid; gap:14px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); margin-top:16px; }
+  .card { position:relative; background:var(--card); border:1px solid var(--line); border-radius:16px; overflow:hidden; display:flex; flex-direction:column; transition:transform .15s; }
+  .card:hover { transform: translateY(-2px); }
+  .thumb { display:flex; align-items:center; justify-content:center; aspect-ratio:16/9; font-size:3.4rem; color:inherit; text-decoration:none; position:relative; }
+  .thumb::after { content:""; position:absolute; inset:0; background:linear-gradient(135deg, rgba(255,255,255,.35), rgba(255,255,255,0) 60%); }
+  .thumb span { position:relative; z-index:1; filter: drop-shadow(0 2px 4px rgba(0,0,0,.15)); }
+  .no { position:absolute; left:10px; top:8px; z-index:2; background:rgba(255,255,255,.85); color:#3a3a3a; font-size:.75rem; font-weight:800; border-radius:999px; padding:1px 10px; }
+  .new { position:absolute; right:10px; top:8px; z-index:2; background:var(--accent); color:#fff; font-size:.7rem; font-weight:800; border-radius:999px; padding:1px 8px; }
+  .body { padding:12px 14px 14px; display:flex; flex-direction:column; gap:6px; flex:1; }
+  .title { font-weight:700; margin:0; font-size:1.05rem; }
+  .title a { color:inherit; text-decoration:none; }
+  .title a:hover { text-decoration:underline; }
+  .desc { color:var(--sub); font-size:.88rem; margin:0; flex:1; }
+  .tags { display:flex; flex-wrap:wrap; gap:6px; }
+  .tag { font-size:.72rem; border-radius:6px; padding:1px 8px; background:var(--chip); }
+  .tag.cat { font-weight:700; }
+  .tag.tech { border:1px solid var(--line); background:transparent; color:var(--sub); }
+  .foot { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px; font-size:.75rem; color:var(--sub); }
+  .xlinks { display:flex; gap:10px; }
+  .xlinks a { color:var(--ink); text-decoration:none; font-weight:700; }
+  .xlinks a:hover { text-decoration:underline; }
+  .empty { color:var(--sub); text-align:center; padding:24px 0; }
+
+  /* まだ作っていない番号 */
+  .locked-grid { display:grid; gap:8px; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+  .locked { background:var(--locked); border:1px dashed var(--line); border-radius:10px; text-align:center; padding:8px 0; color:var(--sub); font-size:.75rem; line-height:1.3; }
+  .locked b { display:block; font-size:1rem; letter-spacing:.1em; }
+  footer { margin-top:48px; color:var(--sub); font-size:.8rem; }
+  footer a { color:inherit; }
 </style>
 </head>
 <body>
 <main>
-  <h1>🌱 100日アプリチャレンジ</h1>
-  <p class="lead">1日1個、アプリを作って100日続ける記録です。</p>
+  <h1>🌱 100日アプリチャレンジ 図鑑</h1>
+  <p class="lead">1日1個、アプリを作って100日続ける記録です。カードをタップすると遊べます。</p>
   <div class="progress"><div class="bar" id="bar"></div></div>
   <p class="count" id="count"></p>
+
+  <div class="filters" id="catFilters"><span class="label">カテゴリ</span></div>
+  <div class="filters" id="techFilters"><span class="label">技術</span></div>
+
   <div class="grid" id="grid"></div>
+  <p class="empty" id="empty" hidden>この条件のアプリは、まだありません。</p>
+
+  <h2 id="lockedTitle"></h2>
+  <div class="locked-grid" id="locked"></div>
+
+  <footer>
+    ソースコード: <a href="https://github.com/sin-myself/100apps">GitHub のリポジトリ</a>
+  </footer>
 </main>
 <script src="apps.js"></script>
 <script>
-  var apps = window.APPS || [];
-  document.getElementById("count").textContent = apps.length + " / 100 日";
-  requestAnimationFrame(function () { document.getElementById("bar").style.width = apps.length + "%"; });
-  var grid = document.getElementById("grid");
-  apps.slice().reverse().forEach(function (a) {
-    var d = String(a.day).padStart(3, "0");
-    var el = document.createElement("a");
-    el.className = "card";
-    el.href = "day-" + d + "/";
-    el.innerHTML = '<div class="day">Day ' + a.day + '</div><div class="title"></div><p class="desc"></p><div class="date"></div>';
-    el.querySelector(".title").textContent = a.title;
-    el.querySelector(".desc").textContent = a.desc;
-    el.querySelector(".date").textContent = a.date;
-    grid.appendChild(el);
-  });
+  var SITE = "https://sin-myself.github.io/100apps/";
+  var GITHUB = "https://github.com/sin-myself/100apps/";
+  var TOTAL = 100;
+  var HASHTAG = "#100日アプリチャレンジ";
+
+  var apps = (window.APPS || []).slice().sort(function (a, b) { return a.day - b.day; });
+  var filter = { category: "", tech: "" };
+
+  function pad(n) { return String(n).padStart(3, "0"); }
+  function techOf(a) { return a.tech && a.tech.length ? a.tech : ["HTML"]; }
+  // HTMLのアプリは公開ページへ、Pythonだけのアプリは GitHub のフォルダへ
+  function path(a) {
+    var d = "day-" + pad(a.day) + "/";
+    return techOf(a).indexOf("HTML") >= 0 ? d : null;
+  }
+  function openUrl(a) { return path(a) || GITHUB + "tree/main/day-" + pad(a.day) + "/"; }
+  function publicUrl(a) { return path(a) ? SITE + path(a) : openUrl(a); }
+  function shareUrl(a) {
+    var text = "100日アプリチャレンジ Day " + a.day + "「" + a.title + "」\n" + a.desc + "\n" + HASHTAG;
+    return "https://x.com/intent/post?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(publicUrl(a));
+  }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  // 進み具合
+  document.getElementById("count").textContent = apps.length + " / " + TOTAL + " 日";
+  requestAnimationFrame(function () { document.getElementById("bar").style.width = (apps.length / TOTAL * 100) + "%"; });
+
+  // 絞りこみボタン
+  function uniq(list) { return list.filter(function (v, i) { return v && list.indexOf(v) === i; }); }
+  function makeChips(boxId, key, values) {
+    var box = document.getElementById(boxId);
+    ["すべて"].concat(values).forEach(function (v) {
+      var b = el("button", "chip", v);
+      b.type = "button";
+      b.dataset.value = v === "すべて" ? "" : v;
+      b.addEventListener("click", function () {
+        filter[key] = b.dataset.value;
+        render();
+      });
+      box.appendChild(b);
+    });
+  }
+  makeChips("catFilters", "category", uniq(apps.map(function (a) { return a.category; })));
+  makeChips("techFilters", "tech", uniq([].concat.apply([], apps.map(techOf))));
+
+  function render() {
+    Array.prototype.forEach.call(document.querySelectorAll(".chip"), function (b) {
+      var key = b.parentNode.id === "catFilters" ? "category" : "tech";
+      b.setAttribute("aria-pressed", String(b.dataset.value === filter[key]));
+    });
+
+    var grid = document.getElementById("grid");
+    grid.textContent = "";
+    var latest = apps.length ? apps[apps.length - 1].day : 0;
+    var shown = apps.filter(function (a) {
+      return (!filter.category || a.category === filter.category) &&
+             (!filter.tech || techOf(a).indexOf(filter.tech) >= 0);
+    });
+    document.getElementById("empty").hidden = shown.length > 0;
+
+    shown.forEach(function (a) {
+      var card = el("article", "card");
+
+      var thumb = el("a", "thumb");
+      thumb.href = openUrl(a);
+      thumb.style.background = a.color || "#ff8fa3";
+      thumb.setAttribute("aria-label", a.title + "を開く");
+      thumb.appendChild(el("span", null, a.emoji || "🌱"));
+      thumb.appendChild(el("div", "no", "No." + pad(a.day)));
+      if (a.day === latest) thumb.appendChild(el("div", "new", "NEW"));
+      card.appendChild(thumb);
+
+      var body = el("div", "body");
+      var h = el("h3", "title");
+      var link = el("a", null, a.title);
+      link.href = openUrl(a);
+      h.appendChild(link);
+      body.appendChild(h);
+      body.appendChild(el("p", "desc", a.desc));
+
+      var tags = el("div", "tags");
+      if (a.category) tags.appendChild(el("span", "tag cat", a.category));
+      techOf(a).forEach(function (t) { tags.appendChild(el("span", "tag tech", t)); });
+      body.appendChild(tags);
+
+      var foot = el("div", "foot");
+      foot.appendChild(el("span", null, a.date));
+      var x = el("div", "xlinks");
+      if (a.xUrl) {
+        var post = el("a", null, "𝕏 投稿を見る");
+        post.href = a.xUrl; post.target = "_blank"; post.rel = "noopener";
+        x.appendChild(post);
+      }
+      var share = el("a", null, "𝕏 で共有");
+      share.href = shareUrl(a); share.target = "_blank"; share.rel = "noopener";
+      x.appendChild(share);
+      foot.appendChild(x);
+      body.appendChild(foot);
+
+      card.appendChild(body);
+      grid.appendChild(card);
+    });
+  }
+  render();
+
+  // まだ作っていない番号(図鑑の空きマス)
+  var made = {};
+  apps.forEach(function (a) { made[a.day] = true; });
+  var locked = document.getElementById("locked");
+  var remaining = 0;
+  for (var n = 1; n <= TOTAL; n++) {
+    if (made[n]) continue;
+    remaining++;
+    var box = el("div", "locked");
+    box.appendChild(el("div", null, "No." + pad(n)));
+    box.appendChild(el("b", null, "???"));
+    locked.appendChild(box);
+  }
+  document.getElementById("lockedTitle").textContent = "まだ見つかっていないアプリ(あと " + remaining + " 個)";
 </script>
 </body>
 </html>

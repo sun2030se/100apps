@@ -5,6 +5,12 @@
 - スタート日: 2026-11-29
 - 一覧ページ: [`index.html`](index.html)(公開すると、全アプリのリンク集になります)
 
+## 発信
+
+- X: [@sun2030se](https://x.com/sun2030se)
+- Threads: [@sun2030se](https://www.threads.com/@sun2030se)
+- ハッシュタグ: `#100日アプリチャレンジ`
+
 ## 記録
 
 | Day | 日付 | アプリ | 一言メモ |
@@ -40,5 +46,5 @@
 
 ## 公開(GitHub Pages)
 
-公開URL: https://sin-myself.github.io/100apps/
+公開URL: https://sun2030se.github.io/100apps/
 設定は GitHub の Settings → Pages で、Source を「Deploy from a branch」、Branch を `main` / `/ (root)` にします。

@@ -31,5 +31,5 @@
 
 ## 公開(GitHub Pages)
 
-公開URL: https://shin0912t.github.io/100apps/
+公開URL: https://sin-myself.github.io/100apps/
 設定は GitHub の Settings → Pages で、Source を「Deploy from a branch」、Branch を `main` / `/ (root)` にします。

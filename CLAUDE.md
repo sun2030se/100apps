@@ -5,7 +5,7 @@
 ## 新しい日のアプリを作る手順
 1. `template/` を `day-NNN/`(3桁ゼロ埋め、例: `day-002`)にコピーする
 2. `day-NNN/index.html` を、その日のアプリに書き換える
-3. サムネイル画像を作る: `node tools/make-thumb.js day-NNN [ボタンid] [待つ秒数] [写したい部分のセレクタ]`(`day-NNN/thumb.png` ができる。4:3)
+3. サムネイル画像を作る: `node tools/make-thumb.js day-NNN [ボタンid] [待つ秒数] [写したい部分のセレクタ]`(`day-NNN/thumb.png` ができる。4:3。操作が必要な画面は、環境変数 `THUMB_JS` に事前の命令、`THUMB_Y` に切り取り位置を渡す。詳しくは `tools/make-thumb.js` の冒頭)
 4. `apps.js` の末尾に1件追加する(day / date / title / desc / cat(tool か game) / tech(HTML か Python) / thumb / x / memo)
 5. `README.md` の記録表に1行追加する
 6. コミットする(メッセージ例: `Day 2: シンプルタイマー`)

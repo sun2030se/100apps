@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>シンプルタイマー</title>
+<style>
+  :root { --bg:#fffaf3; --ink:#3a3a3a; --sub:#8a8478; --accent:#ff8fa3; --card:#fff; --line:#f0e6d8; --ring:#f3e9da; --done:#7fd8be; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1e1c1a; --ink:#f1ece4; --sub:#a39d92; --accent:#ff9db0; --card:#2a2724; --line:#3a3631; --ring:#3a3631; --done:#4fb99a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--ink);
+         font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; transition: background .4s; }
+  body.finished { background: var(--done); }
+  body.finished .sub, body.finished .back { color: var(--ink); }
+  main { width:100%; max-width:440px; padding:24px 16px; text-align:center; }
+  h1 { font-size:1.5rem; margin:0 0 4px; }
+  .sub { color:var(--sub); margin:0 0 16px; font-size:.95rem; }
+  .timer { background:var(--card); border:1px solid var(--line); border-radius:22px; padding:22px 16px 18px; }
+  .ringwrap { position:relative; width:230px; height:230px; margin:0 auto 14px; }
+  .ringwrap svg { width:100%; height:100%; transform: rotate(-90deg); }
+  .ringwrap circle { fill:none; stroke-width:12; }
+  .track { stroke:var(--ring); }
+  .prog { stroke:var(--accent); stroke-linecap:round; transition: stroke-dashoffset .25s linear; }
+  .time { position:absolute; inset:0; display:grid; place-items:center; font-size:3rem; font-weight:800;
+          font-variant-numeric: tabular-nums; letter-spacing:.02em; }
+  .time small { display:block; font-size:.8rem; font-weight:600; color:var(--sub); text-align:center; margin-top:-6px; }
+  .setrow { display:flex; justify-content:center; align-items:center; gap:8px; margin:0 0 12px; }
+  .setrow label { display:flex; align-items:center; gap:4px; color:var(--sub); font-size:.9rem; }
+  input[type=number] { width:76px; font-size:1.3rem; padding:8px 6px; text-align:center; border-radius:12px; border:2px solid var(--line);
+                       background:var(--bg); color:var(--ink); font-family:inherit; }
+  input[type=number]:disabled { opacity:.5; }
+  .presets { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:0 0 16px; }
+  .presets button { background:var(--bg); color:var(--ink); border:2px solid var(--line); border-radius:999px; padding:6px 14px; font-size:.9rem; cursor:pointer; }
+  .presets button:disabled { opacity:.5; cursor:default; }
+  .ctrl { display:flex; gap:10px; justify-content:center; }
+  .ctrl button { border:0; border-radius:999px; padding:13px 30px; font-size:1.05rem; cursor:pointer; background:var(--accent); color:#fff; }
+  .ctrl button.ghost { background:var(--bg); color:var(--ink); border:2px solid var(--line); }
+  button:active { transform: scale(.96); }
+  .snd { margin-top:14px; font-size:.85rem; color:var(--sub); display:flex; gap:6px; justify-content:center; align-items:center; }
+  .msg { min-height:1.6em; margin:12px 0 0; font-weight:700; }
+  .back { display:block; margin-top:22px; color:var(--sub); font-size:.85rem; }
+  @media (prefers-reduced-motion: reduce) { .prog, body { transition:none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>⏱ シンプルタイマー</h1>
+  <p class="sub">時間を決めて、スタートを押すだけ。</p>
+
+  <div class="timer" id="timer">
+    <div class="ringwrap">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle class="track" cx="60" cy="60" r="52"/>
+        <circle class="prog" id="prog" cx="60" cy="60" r="52"/>
+      </svg>
+      <div class="time" role="timer" aria-live="off"><div><span id="disp">03:00</span><small id="state">じゅんび OK</small></div></div>
+    </div>
+
+    <div class="setrow">
+      <label><input type="number" id="min" min="0" max="999" value="3" inputmode="numeric" aria-label="分">分</label>
+      <label><input type="number" id="sec" min="0" max="59" value="0" inputmode="numeric" aria-label="秒">秒</label>
+    </div>
+    <div class="presets" id="presets">
+      <button type="button" data-m="1">1分</button>
+      <button type="button" data-m="3">3分</button>
+      <button type="button" data-m="5">5分</button>
+      <button type="button" data-m="10">10分</button>
+      <button type="button" data-m="25">25分</button>
+    </div>
+
+    <div class="ctrl">
+      <button type="button" id="start">スタート</button>
+      <button type="button" class="ghost" id="reset">リセット</button>
+    </div>
+    <label class="snd"><input type="checkbox" id="sound" checked> 終わったら音で知らせる</label>
+    <p class="msg" id="msg" aria-live="assertive"></p>
+  </div>
+
+  <a class="back" href="../">← 一覧にもどる</a>
+</main>
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+  var minEl = $("min"), secEl = $("sec"), disp = $("disp"), stateEl = $("state"), prog = $("prog"),
+      startBtn = $("start"), resetBtn = $("reset"), msg = $("msg");
+  var C = 2 * Math.PI * 52;
+  prog.style.strokeDasharray = C;
+
+  var total = 0;       // 設定した全体(ミリ秒)
+  var remain = 0;      // 残り(ミリ秒)
+  var endAt = 0;       // 終わる時刻
+  var timerId = null;
+  var mode = "idle";   // idle / running / paused / done
+  var audioCtx = null;
+
+  function readInput() {
+    var m = Math.max(0, Math.min(999, parseInt(minEl.value, 10) || 0));
+    var s = Math.max(0, Math.min(59, parseInt(secEl.value, 10) || 0));
+    return (m * 60 + s) * 1000;
+  }
+  function fmt(ms) {
+    var t = Math.ceil(ms / 1000), m = Math.floor(t / 60), s = t % 60;
+    return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  }
+  function show(ms) {
+    disp.textContent = fmt(ms);
+    document.title = (mode === "running" ? fmt(ms) + " | " : "") + "シンプルタイマー";
+    var ratio = total > 0 ? Math.max(0, Math.min(1, ms / total)) : 1;
+    prog.style.strokeDashoffset = C * (1 - ratio);
+  }
+  function lockInputs(lock) {
+    minEl.disabled = secEl.disabled = lock;
+    document.querySelectorAll("#presets button").forEach(function (b) { b.disabled = lock; });
+  }
+
+  function beep() {
+    try {
+      if (!audioCtx) return;
+      [0, 0.35, 0.7].forEach(function (d) {
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = "sine"; o.frequency.value = 880;
+        g.gain.setValueAtTime(0.0001, audioCtx.currentTime + d);
+        g.gain.exponentialRampToValueAtTime(0.3, audioCtx.currentTime + d + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + d + 0.25);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(audioCtx.currentTime + d); o.stop(audioCtx.currentTime + d + 0.3);
+      });
+    } catch (e) {}
+  }
+
+  function tick() {
+    remain = endAt - Date.now();
+    if (remain <= 0) { finish(); return; }
+    show(remain);
+  }
+  function finish() {
+    clearInterval(timerId); timerId = null;
+    mode = "done"; remain = 0;
+    show(0);
+    document.body.classList.add("finished");
+    stateEl.textContent = "おわり!";
+    msg.textContent = "🎉 時間です!";
+    startBtn.textContent = "もう一度";
+    lockInputs(false);
+    if ($("sound").checked) beep();
+    if (navigator.vibrate) { try { navigator.vibrate([200, 100, 200]); } catch (e) {} }
+  }
+
+  function start() {
+    if (mode === "idle" || mode === "done") {
+      total = readInput();
+      if (total <= 0) { msg.textContent = "0より大きい時間を入れてください。"; return; }
+      remain = total;
+    }
+    // 音は、ボタンを押したときに準備する(スマホの決まり)
+    if (!audioCtx && window.AudioContext) { try { audioCtx = new AudioContext(); } catch (e) {} }
+    if (audioCtx && audioCtx.state === "suspended") { audioCtx.resume(); }
+    document.body.classList.remove("finished");
+    msg.textContent = "";
+    mode = "running";
+    endAt = Date.now() + remain;
+    lockInputs(true);
+    startBtn.textContent = "ストップ";
+    stateEl.textContent = "カウント中";
+    show(remain);
+    timerId = setInterval(tick, 200);
+  }
+  function pause() {
+    clearInterval(timerId); timerId = null;
+    remain = Math.max(0, endAt - Date.now());
+    mode = "paused";
+    startBtn.textContent = "つづける";
+    stateEl.textContent = "いったん停止";
+    show(remain);
+  }
+  function reset() {
+    clearInterval(timerId); timerId = null;
+    mode = "idle";
+    document.body.classList.remove("finished");
+    msg.textContent = "";
+    total = readInput();
+    remain = total;
+    lockInputs(false);
+    startBtn.textContent = "スタート";
+    stateEl.textContent = "じゅんび OK";
+    show(remain);
+  }
+
+  startBtn.addEventListener("click", function () {
+    if (mode === "running") pause(); else start();
+  });
+  resetBtn.addEventListener("click", reset);
+  document.querySelectorAll("#presets button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      minEl.value = b.getAttribute("data-m"); secEl.value = 0; reset();
+    });
+  });
+  [minEl, secEl].forEach(function (i) { i.addEventListener("input", function () { if (mode === "idle" || mode === "done") reset(); }); });
+
+  reset();
+</script>
+</body>
+</html>

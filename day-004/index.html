@@ -12,41 +12,45 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--ink);
          font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; }
-  main { width:100%; max-width:392px; padding:16px 16px 24px; text-align:center; }
-  h1 { font-size:1.35rem; margin:0 0 8px; }
+  main { width:100%; max-width:392px; padding:12px 16px 24px; text-align:center; }
+  h1 { font-size:1.2rem; margin:0 0 6px; }
 
   .board { display:flex; justify-content:space-between; align-items:center; background:#3b3128; color:#fff; border-radius:12px;
-           padding:8px 14px; margin:0 0 8px; gap:10px; }
+           padding:6px 14px; margin:0 0 6px; gap:10px; }
   .board small { opacity:.75; display:block; font-size:.7rem; line-height:1.2; }
-  .board b { font-size:1.6rem; font-variant-numeric: tabular-nums; line-height:1.1; }
+  .board b { font-size:1.5rem; font-variant-numeric: tabular-nums; line-height:1.1; }
   .board .left { text-align:left; } .board .right { text-align:right; }
   .wobble { flex:1; text-align:center; }
   .gauge { height:10px; border-radius:999px; background:rgba(255,255,255,.2); overflow:hidden; margin-top:4px; }
   .gauge i { display:block; height:100%; width:0; background:#6fdc8c; transition: width .12s, background .12s; }
-  .next { min-height:1.6em; font-size:.9rem; margin:0 0 6px; color:var(--sub); }
+  .next { min-height:1.4em; font-size:.85rem; margin:0 0 4px; color:var(--sub); }
   .next b { color:var(--ink); }
 
   .field { position:relative; width:100%; max-width:360px; margin:0 auto; border-radius:16px; overflow:hidden; touch-action:manipulation;
            user-select:none; -webkit-user-select:none; border:1px solid var(--line); background:#f3e9d6; }
   canvas { display:block; width:100%; height:auto; }
-  .pop { position:absolute; left:0; right:0; top:28%; text-align:center; font-size:1.8rem; font-weight:900; color:#ffe066;
+  .pop { position:absolute; left:0; right:0; top:40%; text-align:center; font-size:1.8rem; font-weight:900; color:#ffe066;
          text-shadow: 0 2px 0 rgba(0,0,0,.4), 0 0 12px rgba(0,0,0,.25); pointer-events:none; opacity:0; transform:translateY(8px) scale(.9);
          transition: opacity .15s, transform .15s; }
   .pop.show { opacity:1; transform:none; }
   .overlay { position:absolute; inset:0; background:rgba(40,30,22,.78); color:#fff; display:flex; flex-direction:column;
              justify-content:center; align-items:center; gap:10px; padding:20px; }
   .overlay[hidden] { display:none; }
+  .overlay.sheet { inset:auto 0 0 0; justify-content:flex-end; padding:46px 16px 16px; gap:8px;
+                   background: linear-gradient(rgba(40,30,22,0), rgba(40,30,22,.92) 38%); }
   .overlay h2 { margin:0; font-size:1.5rem; }
-  .overlay p { margin:0; font-size:.95rem; line-height:1.6; }
+  .overlay p { margin:0; font-size:.9rem; line-height:1.6; }
   .bignum { font-size:2.6rem; font-weight:900; color:#ffe066; }
+  .skip { position:absolute; right:8px; top:8px; background:rgba(0,0,0,.45); color:#fff; padding:4px 12px; font-size:.78rem; }
+  .skip[hidden] { display:none; }
 
   button { font:inherit; border:0; border-radius:999px; cursor:pointer; background:var(--accent); color:#fff; }
   button:active { transform: scale(.96); }
-  #start, #again { padding:12px 30px; font-size:1.1rem; margin-top:6px; }
-  #drop { width:100%; max-width:360px; margin:12px auto 0; display:block; padding:18px; font-size:1.4rem; font-weight:800; }
+  #start, #again { padding:12px 30px; font-size:1.1rem; margin-top:4px; }
+  #drop { width:100%; max-width:360px; margin:10px auto 0; display:block; padding:16px; font-size:1.3rem; font-weight:800; }
   #drop:disabled { opacity:.5; }
-  .hint { color:var(--sub); font-size:.82rem; line-height:1.6; margin:10px 0 0; }
-  .back { display:block; margin-top:18px; color:var(--sub); font-size:.85rem; }
+  .hint { color:var(--sub); font-size:.78rem; line-height:1.6; margin:8px 0 0; }
+  .back { display:block; margin-top:14px; color:var(--sub); font-size:.85rem; }
   @media (prefers-reduced-motion: reduce) { .pop, .gauge i { transition:none; } }
 </style>
 </head>
@@ -62,12 +66,11 @@
   <div class="next" id="next" aria-live="polite">&nbsp;</div>
 
   <div class="field" id="field">
-    <canvas id="cv" role="img" aria-label="議場の椅子を、横に動くクレーンから落として積み上げるゲームの画面"></canvas>
+    <canvas id="cv" role="img" aria-label="議場。上に議長と議員さんが座っていて、椅子を取ると議員さんが走って出ていきます。椅子を落として積み上げるゲームの画面"></canvas>
     <div class="pop" id="pop" aria-live="assertive"></div>
-    <div class="overlay" id="startOv">
-      <h2>議場の椅子をかたづけよう</h2>
-      <p>いろんな椅子が左右に動きます。<br>「ここで落とす!」で、下の椅子の上に<br>そっと重ねて、高く積み上げます。</p>
-      <p>ずれすぎると「ぐらぐら度」が上がって、<br>最後は崩れます。のこり議席を ゼロに!</p>
+    <button type="button" class="skip" id="skip">スキップ ▶</button>
+    <div class="overlay sheet" id="startOv" hidden>
+      <p>左右に動く椅子を「ここで落とす!」で<br>そっと積み上げて、のこり議席を ゼロに。<br>ずれすぎると崩れます。</p>
       <button type="button" id="start">はじめる</button>
     </div>
     <div class="overlay" id="endOv" hidden>
@@ -80,7 +83,7 @@
   </div>
 
   <button type="button" id="drop" disabled>ここで落とす!</button>
-  <p class="hint">画面をタップしても落とせます(PC は スペースキー)。上の椅子とぴったり重なると「ぴったり!」。実在の人物・団体とは関係ありません。音は出ません。</p>
+  <p class="hint">画面をタップしても落とせます(PC は スペースキー)。登場する人物は、すべて架空のイラストで、実在の人物・団体とは関係ありません。音は出ません。</p>
   <a class="back" href="../">← 一覧にもどる</a>
 </main>
 
@@ -88,25 +91,44 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var cv = $("cv"), ctx = cv.getContext("2d");
-  var W = 360, H = 480, dpr = Math.min(2, window.devicePixelRatio || 1);
+  var W = 360, H = 520, dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  var GROUND = 440, PL = 30, PR = 330, TOTAL = 30, HOVER_TOP = 78, RAIL_Y = 46;
+  var GROUND = 480, PL = 30, PR = 330, TOTAL = 30, STRIP_H = 140, RAIL_Y = 162, HOVER_TOP = 188;
+  var QUEUE_Y = 118, QUEUE_X = [92, 180, 268], QK = 0.5, FONT = "system-ui, 'Hiragino Sans', 'Noto Sans JP', sans-serif";
   var KINDS = [
-    { n: "長椅子", w: 128, h: 22, wt: 3 },
-    { n: "ふつうの椅子", w: 72, h: 26, wt: 4 },
-    { n: "細い椅子", w: 38, h: 30, wt: 3 },
-    { n: "議長席", w: 98, h: 34, wt: 2 }
+    { n: "長椅子", w: 128, h: 22, wt: 3, people: 2 },
+    { n: "ふつうの椅子", w: 72, h: 26, wt: 4, people: 1 },
+    { n: "細い椅子", w: 38, h: 30, wt: 3, people: 1 },
+    { n: "大きな椅子", w: 98, h: 34, wt: 2, people: 1 }
   ];
   var COLORS = ["#ffb3c1", "#a8e6cf", "#ffe08a", "#a5d8ff", "#d0bfff"];
+  // 架空の議員さんたち(特定の人物や政党とは関係ありません)
+  var LOOKS = [
+    { hair: "#3a2d27", style: "short",  skin: "#ffdcb8", suit: "#3d4b66", acc: "#d64550", glasses: false },
+    { hair: "#5a3825", style: "long",   skin: "#ffe0c7", suit: "#8a5a7a", acc: "#ff8fa3", glasses: false },
+    { hair: "#9a9a9a", style: "short",  skin: "#f5d2ae", suit: "#46564a", acc: "#e5b84b", glasses: true },
+    { hair: "#2b2b3a", style: "bob",    skin: "#f3cfa8", suit: "#d98a8a", acc: "#ffffff", glasses: false },
+    { hair: "#b5b5b5", style: "bald",   skin: "#f2c9a0", suit: "#34495e", acc: "#6dbf67", glasses: true },
+    { hair: "#8a4b2a", style: "long",   skin: "#ffe0c7", suit: "#4f8a8b", acc: "#ffd54a", glasses: false },
+    { hair: "#222222", style: "side",   skin: "#ffdcb8", suit: "#7a6a53", acc: "#4a90d9", glasses: false },
+    { hair: "#d9a441", style: "bob",    skin: "#ffe3cf", suit: "#5b6fb5", acc: "#ffffff", glasses: true }
+  ];
+  var CHAIR_LOOK = { hair: "#f2f2f2", style: "bald", skin: "#f2c9a0", suit: "#2c2c34", acc: "#d4a017", glasses: true };
+  var BUBBLES = ["ひえ〜!", "まって〜", "えっ!?", "あせあせ", "うそでしょ〜"];
 
-  var state = "idle";    // idle / move / fall / settle / collapse / over
-  var stack = [], pieces = [], hover = null, falling = null;
-  var cam = 0, camT = 0, t = 0, last = 0, cleared = 0, colorIdx = 0, nextKind = null, risk = 0, popTimer = 0;
+  var state = "idle";    // intro / idle / move / fall / settle / collapse / over
+  var stack = [], pieces = [], runners = [], queue = [], hover = null, falling = null, introChair = null;
+  var cam = 0, camT = 0, t = 0, last = 0, cleared = 0, colorIdx = 0, spawned = 0, risk = 0, popTimer = 0, gavelUntil = 0;
+  var introT0 = 0, introDemo = false;
   var best = 0;
   try { best = parseInt(localStorage.getItem("day004_best"), 10) || 0; } catch (e) {}
+  var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function rnd(a, b) { return a + Math.random() * (b - a); }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function easeOut(p) { return 1 - Math.pow(1 - p, 3); }
+  function easeOutBack(p) { var c = 1.7; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); }
   function pickKind() {
     var sum = KINDS.reduce(function (a, k) { return a + k.wt; }, 0), r = Math.random() * sum;
     for (var i = 0; i < KINDS.length; i++) { r -= KINDS[i].wt; if (r < 0) return KINDS[i]; }
@@ -138,7 +160,7 @@
     $("done").textContent = cleared;
   }
   function updateGauge() {
-    var g = $("gauge"), r = Math.max(0, Math.min(1, risk));
+    var g = $("gauge"), r = clamp(risk, 0, 1);
     g.style.width = Math.round(r * 100) + "%";
     g.style.background = r < 0.5 ? "#6fdc8c" : r < 0.8 ? "#ffd54a" : "#ff6b6b";
   }
@@ -146,17 +168,46 @@
     var p = $("pop"); p.textContent = text; p.className = "pop show";
     clearTimeout(popTimer); popTimer = setTimeout(function () { p.className = "pop"; }, 800);
   }
-  function showNext() { $("next").innerHTML = nextKind ? "つぎ: <b>" + nextKind.n + "</b>" : "&nbsp;"; }
+  function showNext() { $("next").innerHTML = queue.length ? "つぎ: <b>" + queue[0].kind.n + "</b>" : "&nbsp;"; }
+
+  // ---- 議員さんの待ち行列 ----
+  function makeItem(x) {
+    var k = pickKind(), people = [], i;
+    for (i = 0; i < k.people; i++) people.push(LOOKS[Math.floor(Math.random() * LOOKS.length)]);
+    return { kind: k, color: COLORS[colorIdx++ % COLORS.length], people: people, x: x, tx: x, appear: 1 };
+  }
+  function initQueue() {
+    queue = []; spawned = 0; colorIdx = 0;
+    for (var i = 0; i < 3; i++) queue.push(makeItem(QUEUE_X[i]));
+    showNext();
+  }
+  // 先頭の椅子を取り除く → 議員さんが汗をかいて走って出ていく
+  function takeFromQueue() {
+    var it = queue.shift();
+    if (!it) return null;
+    spawned++;
+    if (spawned + queue.length < TOTAL) queue.push(makeItem(W + 50));
+    queue.forEach(function (q, i) { q.tx = QUEUE_X[i]; });
+    var n = it.people.length;
+    it.people.forEach(function (look, i) {
+      runners.push({ x: it.x + (i - (n - 1) / 2) * 26, y: QUEUE_Y + 12, look: look, t: -i * 0.12, speed: rnd(130, 170),
+                     bubble: i === 0 ? BUBBLES[Math.floor(Math.random() * BUBBLES.length)] : "" });
+    });
+    showNext();
+    return it;
+  }
 
   // ---- ゲームの流れ ----
   function begin() {
-    stack = []; pieces = []; falling = null; hover = null; cleared = 0; cam = 0; camT = 0; risk = 0; colorIdx = 0; nextKind = pickKind();
-    $("startOv").hidden = true; $("endOv").hidden = true; $("drop").disabled = false;
+    stack = []; pieces = []; runners = []; falling = null; hover = null; introChair = null; cleared = 0; cam = 0; camT = 0; risk = 0;
+    initQueue();
+    $("startOv").hidden = true; $("endOv").hidden = true; $("skip").hidden = true; $("drop").disabled = false;
     updateBoard(); updateGauge(); spawn();
   }
   function spawn() {
-    var k = nextKind || pickKind(); nextKind = pickKind(); showNext();
-    hover = { kind: k, x: k.w / 2 + 6, dir: 1, color: COLORS[colorIdx++ % COLORS.length] };
+    var it = takeFromQueue();
+    if (!it) { gameOver(true); return; }
+    hover = { kind: it.kind, x: it.kind.w / 2 + 6, dir: 1, color: it.color };
     state = "move";
   }
   function drop() {
@@ -175,10 +226,11 @@
     var res = analyze(stack);
     if (res.failAt >= 0) { cleared--; collapse(res.failAt, res.dir); return; }
     risk = res.risk; updateGauge();
-    var topY = f.tb + f.kind.h; camT = Math.max(0, topY - 210);
+    camT = Math.max(0, f.tb + f.kind.h - 190);
     showPop(snapped ? "ぴったり!" : "OK");
-    if (cleared >= TOTAL) { state = "settle"; setTimeout(function () { gameOver(true); }, 900); return; }
-    state = "settle"; setTimeout(function () { if (state === "settle") spawn(); }, 220);
+    state = "settle";
+    if (cleared >= TOTAL) { setTimeout(function () { gameOver(true); }, 900); return; }
+    setTimeout(function () { if (state === "settle") spawn(); }, 220);
   }
   function collapse(failAt, dir) {
     var fallen = stack.splice(failAt);
@@ -194,14 +246,27 @@
     setTimeout(function () { gameOver(false); }, 1100);
   }
   function gameOver(win) {
-    state = "over"; $("drop").disabled = true; hover = null;
+    state = "over"; $("drop").disabled = true; hover = null; gavelUntil = performance.now() + 900;
     var isBest = cleared > best;
     if (isBest) { best = cleared; try { localStorage.setItem("day004_best", String(best)); } catch (e) {} }
     $("endTitle").textContent = win ? "議席ゼロ達成!" : "ゲームセット";
     $("finalScore").textContent = cleared;
-    $("rank").textContent = win ? "完全にかたづきました。伝説です!" : cleared >= 20 ? "かたづけの達人!" : cleared >= 10 ? "議場のベテラン!" : cleared >= 5 ? "かたづけ上手!" : "まだまだ、見習い。";
+    $("rank").textContent = win ? "議長だけが残りました。伝説です!" : cleared >= 20 ? "かたづけの達人!" : cleared >= 10 ? "議場のベテラン!" : cleared >= 5 ? "かたづけ上手!" : "まだまだ、見習い。";
     $("bestText").textContent = isBest && cleared > 0 ? "ベスト更新!" : "ベスト: " + best + " 議席";
     $("endOv").hidden = false;
+  }
+
+  // ---- オープニング ----
+  function startIntro() {
+    initQueue(); runners = []; introChair = null; introDemo = false;
+    if (reduce) { finishIntro(true); return; }
+    state = "intro"; introT0 = performance.now();
+    $("skip").hidden = false; $("startOv").hidden = true;
+  }
+  function finishIntro(skipped) {
+    if (skipped) { initQueue(); runners = []; }
+    introChair = null; state = "idle"; introT0 = 0;
+    $("skip").hidden = true; $("startOv").hidden = false;
   }
 
   // ---- 動かす ----
@@ -220,48 +285,181 @@
       else if (!falling.hit && falling.yb < falling.tb - 140) { pieces.push({ x: falling.x, yb: falling.yb, w: falling.kind.w, h: falling.kind.h, color: falling.color, rot: 0, vx: 0, vy: 0, vr: 0 }); falling = null; miss(); }
     }
     pieces.forEach(function (p) { p.vy -= 1800 * dt; p.yb += p.vy * dt; p.x += p.vx * dt; p.rot += p.vr * dt; });
+    runners.forEach(function (r) { r.t += dt; if (r.t > 0) r.x -= r.speed * dt; });
+    runners = runners.filter(function (r) { return r.x > -40; });
+    queue.forEach(function (q) { q.x += (q.tx - q.x) * Math.min(1, dt * 9); });
+    if (introChair) introChair.x += (introChair.tx - introChair.x) * Math.min(1, dt * 4);
   }
 
-  // ---- 絵をかく ----
+  // ---- 絵をかく: 椅子 ----
   function rr(x, y, w, h, r) {
     r = Math.min(r, w / 2, h / 2);
     ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
     ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
-  function drawChair(x, topY, w, h, color, rot) {
+  function drawChair(x, topY, w, h, color, rot, lw) {
     ctx.save(); ctx.translate(x, topY + h / 2); if (rot) ctx.rotate(rot);
-    rr(-w / 2, -h / 2, w, h, 6); ctx.fillStyle = color; ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = "#4a4038"; ctx.stroke();
+    rr(-w / 2, -h / 2, w, h, Math.min(6, h / 3)); ctx.fillStyle = color; ctx.fill();
+    ctx.lineWidth = lw || 2; ctx.strokeStyle = "#4a4038"; ctx.stroke();
     rr(-w / 2 + 3, -h / 2 + 3, w - 6, h * 0.38, 4); ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.fill();
-    if (w >= 70) {                                  // ボタン(クッションのかざり)
+    if (w >= 70) {
       ctx.fillStyle = "rgba(74,64,56,.55)";
       for (var bx = -w / 2 + 16; bx < w / 2 - 8; bx += 24) { ctx.beginPath(); ctx.arc(bx, h * 0.18, 2.2, 0, Math.PI * 2); ctx.fill(); }
     }
     ctx.restore();
   }
+
+  // ---- 絵をかく: 人(架空のイラスト) ----
+  // pose "sit": (x,y)=座面の中心  /  "run": (x,y)=足もと
+  function drawPerson(x, y, s, look, pose, tt, dir) {
+    var run = pose === "run", sw = run ? Math.sin(tt * 16) : 0;
+    ctx.save(); ctx.translate(x, y); ctx.scale(s * (dir || 1), s); ctx.lineCap = "round";
+    if (run) {
+      ctx.strokeStyle = look.suit; ctx.lineWidth = 4.5;                       // 脚
+      ctx.beginPath(); ctx.moveTo(-2, -13); ctx.lineTo(-2 + sw * 9, -1); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(2, -13); ctx.lineTo(2 - sw * 9, -1); ctx.stroke();
+      ctx.strokeStyle = "#2b2530"; ctx.lineWidth = 5;                          // くつ
+      ctx.beginPath(); ctx.moveTo(-2 + sw * 9, -1); ctx.lineTo(-2 + sw * 9 + 3, -1); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(2 - sw * 9, -1); ctx.lineTo(2 - sw * 9 + 3, -1); ctx.stroke();
+      ctx.translate(0, -13); ctx.rotate(0.22);
+    }
+    var long_ = look.style === "long", bob = look.style === "bob";
+    if (long_ || bob) { rr(-9.5, -33, 19, long_ ? 24 : 18, 7); ctx.fillStyle = look.hair; ctx.fill(); }     // うしろ髪
+    // 腕
+    if (run) {
+      ctx.strokeStyle = look.suit; ctx.lineWidth = 4;
+      [[-6, sw], [6, -sw]].forEach(function (a) {
+        ctx.beginPath(); ctx.moveTo(a[0], -17); ctx.lineTo(a[0] + a[1] * 9, -17 + 9 - Math.abs(a[1]) * 2); ctx.stroke();
+      });
+    } else { rr(-11.5, -18, 4.5, 11, 2); ctx.fillStyle = look.suit; ctx.fill(); rr(7, -18, 4.5, 11, 2); ctx.fill(); }
+    rr(-8, -20, 16, 20, 4); ctx.fillStyle = look.suit; ctx.fill();             // 体
+    ctx.fillStyle = look.acc; ctx.beginPath(); ctx.moveTo(-2.5, -19); ctx.lineTo(2.5, -19); ctx.lineTo(0, -11); ctx.closePath(); ctx.fill();   // ネクタイ・リボン
+    ctx.fillStyle = look.skin; ctx.beginPath(); ctx.arc(0, -27.5, 8, 0, Math.PI * 2); ctx.fill();            // 頭
+    ctx.fillStyle = look.hair;                                                 // 前髪
+    if (look.style === "bald") { ctx.beginPath(); ctx.arc(-8, -26, 2.6, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(8, -26, 2.6, 0, 7); ctx.fill(); }
+    else { ctx.beginPath(); ctx.arc(0, -28.5, 8.7, Math.PI, 0); ctx.fill(); if (look.style === "side") { rr(-8.5, -36, 10, 4, 2); ctx.fill(); } }
+    if (look.glasses) { ctx.strokeStyle = "#2b2530"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(-3.3, -27, 2.8, 0, 7); ctx.moveTo(6.1, -27); ctx.arc(3.3, -27, 2.8, 0, 7); ctx.stroke(); }
+    ctx.fillStyle = "#2b2530";
+    if (run) {                                                                 // あわてた顔
+      ctx.beginPath(); ctx.arc(-3.3, -27, 1.6, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(3.3, -27, 1.6, 0, 7); ctx.fill();
+      ctx.strokeStyle = "#2b2530"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-6, -31.5); ctx.lineTo(-1.5, -30); ctx.moveTo(6, -31.5); ctx.lineTo(1.5, -30); ctx.stroke();
+      ctx.fillStyle = "#c0505a"; ctx.beginPath(); ctx.ellipse(0, -22, 2, 2.6, 0, 0, 7); ctx.fill();
+    } else {
+      ctx.beginPath(); ctx.arc(-3.3, -27, 1.2, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(3.3, -27, 1.2, 0, 7); ctx.fill();
+      ctx.strokeStyle = "#8a4b3a"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, -24.5, 2.2, 0.2, Math.PI - 0.2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function drawRunner(r) {
+    if (r.t < 0) return;
+    drawPerson(r.x, r.y, 1.0, r.look, "run", r.t, -1);
+    var hx = r.x + 4, hy = r.y - 33;                                      // 汗
+    for (var i = 0; i < 4; i++) {
+      var ph = (r.t * 3 + i / 4) % 1;
+      var dx = hx + 6 + 14 * ph + (i % 2) * 5, dy = hy - 4 - 14 * ph + 22 * ph * ph;
+      ctx.globalAlpha = 1 - ph; ctx.fillStyle = "#7cc7ff";
+      ctx.beginPath(); ctx.arc(dx, dy, 2.2, 0, 7); ctx.moveTo(dx - 2, dy - 0.5); ctx.lineTo(dx, dy - 5); ctx.lineTo(dx + 2, dy - 0.5); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    if (r.bubble && r.t < 1.2) {                                                             // ふきだし
+      var tx = clamp(r.x - 6, 38, W - 38), ty = r.y - 62;
+      ctx.font = "bold 11px " + FONT; var tw = ctx.measureText(r.bubble).width + 12;
+      ctx.fillStyle = "#fff"; rr(tx - tw / 2, ty - 10, tw, 18, 8); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(tx - 3, ty + 7); ctx.lineTo(tx + 1, ty + 13); ctx.lineTo(tx + 4, ty + 7); ctx.fill();
+      ctx.fillStyle = "#3a3a3a"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(r.bubble, tx, ty - 1);
+    }
+  }
+
+  // ---- 絵をかく: 背景と議場 ----
   function drawScene() {
     var g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#f7efe0"); g.addColorStop(1, "#eadcc3");
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    // かべのパネル(ゆっくり動く)
     ctx.strokeStyle = "rgba(160,120,70,.18)"; ctx.lineWidth = 2;
     var off = (cam * 0.35) % 120;
-    for (var y = -120 + off; y < H; y += 120) { rr(24, y + 14, W - 48, 92, 8); ctx.stroke(); }
-    // 床(のこり議席ぶんの土台)
+    for (var y = STRIP_H - 120 + off; y < H; y += 120) { rr(24, y + 14, W - 48, 92, 8); ctx.stroke(); }
     var fy = sy(0);
     if (fy < H + 40) {
       ctx.fillStyle = "#b98a56"; ctx.fillRect(0, fy, W, H - fy + 60);
       ctx.fillStyle = "#d1a46d"; ctx.fillRect(0, fy, W, 8);
       rr(PL, fy - 6, PR - PL, 14, 5); ctx.fillStyle = "#8d6338"; ctx.fill();
     }
-    // クレーンのレール
     ctx.strokeStyle = "#6b5a49"; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(0, RAIL_Y - 8); ctx.lineTo(W, RAIL_Y - 8); ctx.stroke();
   }
+  function drawStrip(ti) {   // ti: オープニングの経過秒(ふだんは大きな数)
+    var g = ctx.createLinearGradient(0, 0, 0, STRIP_H); g.addColorStop(0, "#6b4f3a"); g.addColorStop(1, "#58402f");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, STRIP_H);
+    ctx.fillStyle = "#3b2a1c"; ctx.fillRect(0, STRIP_H - 4, W, 4);
+    ctx.strokeStyle = "rgba(255,255,255,.07)"; ctx.lineWidth = 2;
+    for (var x = 20; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, STRIP_H - 4); ctx.stroke(); }
+
+    // 議長席(いちばん上、まん中)
+    var p = clamp((ti - 2.4) / 0.55, 0, 1);
+    if (p > 0) {
+      var dy = -70 * (1 - easeOut(p)), cx = 180;
+      ctx.save(); ctx.translate(0, dy);
+      rr(cx - 20, 3, 40, 56, 9); ctx.fillStyle = "#7a2f3a"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#d4a017"; ctx.stroke();   // 背もたれ
+      ctx.fillStyle = "#d4a017"; ctx.beginPath(); ctx.arc(cx, 9, 3.2, 0, 7); ctx.fill();
+      drawPerson(cx, 58, 1.5, CHAIR_LOOK, "sit", 0, 1);
+      rr(cx - 48, 58, 96, 11, 3); ctx.fillStyle = "#a47c52"; ctx.fill(); ctx.strokeStyle = "#3b2a1c"; ctx.lineWidth = 1.5; ctx.stroke();   // 議長席の台
+      ctx.fillStyle = "#fff"; ctx.font = "bold 8px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("議長席", cx, 64);
+      var gv = gavelUntil > performance.now() ? Math.sin(performance.now() / 45) * 0.5 : 0;                                          // 木づち
+      ctx.save(); ctx.translate(cx + 44, 55); ctx.rotate(-0.7 + gv); rr(-1.5, -10, 3, 12, 1); ctx.fillStyle = "#8a5a2b"; ctx.fill(); rr(-6, -13, 12, 6, 2); ctx.fillStyle = "#6b4423"; ctx.fill(); ctx.restore();
+      if (gavelUntil > performance.now()) { ctx.fillStyle = "#ffe066"; ctx.font = "bold 12px " + FONT; ctx.fillText("カン!", cx + 64, 36); }
+      ctx.restore();
+    }
+    // つぎに座っている議員さんたち
+    queue.forEach(function (q, i) {
+      var ap = clamp((ti - (3.0 + 0.25 * i)) / 0.3, 0, 1); if (ap <= 0) return;
+      var sc = q.appear * easeOutBack(ap), w = q.kind.w * QK, h = q.kind.h * QK;
+      ctx.save(); ctx.translate(q.x, QUEUE_Y + 12); ctx.scale(sc, sc); ctx.translate(-q.x, -(QUEUE_Y + 12));
+      var n = q.people.length;
+      q.people.forEach(function (look, k) { drawPerson(q.x + (k - (n - 1) / 2) * 26, QUEUE_Y + 1, 0.92, look, "sit", 0, 1); });
+      drawChair(q.x, QUEUE_Y, w, h, q.color, 0, 1.3);
+      ctx.restore();
+    });
+    if (queue.length && ti > 3.3) {
+      ctx.fillStyle = "#ffe066"; ctx.font = "bold 10px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("▼ つぎ", queue[0].x, 80);
+    }
+  }
+
+  // ---- 絵をかく: オープニングのタイトル ----
+  function drawIntro(ti) {
+    var curtain = ti < 2.2 ? 0.94 : clamp(0.94 * (1 - (ti - 2.2) / 0.7), 0, 0.94);
+    if (curtain > 0) { ctx.fillStyle = "rgba(40,30,22," + curtain + ")"; ctx.fillRect(0, 0, W, H); }
+    var cx = 180, tx, spd = 0;
+    if (ti < 0.15) tx = -200;
+    else if (ti < 1.25) { var a = (ti - 0.15) / 1.1; tx = -200 + (cx + 200) * easeOutBack(clamp(a, 0, 1)); spd = 1 - a; }
+    else if (ti < 2.0) tx = cx;
+    else { var b = clamp((ti - 2.0) / 0.8, 0, 1); tx = cx + (W + 260) * b * b * b; spd = b; }
+    if (ti > 3.0) return;
+    var ty = 230;
+    if (spd > 0.05) {                                                      // 左から右へ流れる線
+      ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 3; ctx.lineCap = "round";
+      [-34, -12, 10, 32].forEach(function (o, i) {
+        var len = 70 * spd + 20 * i * spd; ctx.beginPath(); ctx.moveTo(tx - 150 - len, ty + o); ctx.lineTo(tx - 150, ty + o); ctx.stroke();
+      });
+    }
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+    ctx.font = "900 44px " + FONT; ctx.lineWidth = 8; ctx.strokeStyle = "#3b2a1c"; ctx.strokeText("議席を減らそう", tx, ty);
+    ctx.fillStyle = "#ffe066"; ctx.fillText("議席を減らそう", tx, ty);
+    var sa = clamp((ti - 1.3) / 0.5, 0, 1);
+    if (sa > 0) { ctx.globalAlpha = sa; ctx.font = "bold 18px " + FONT; ctx.fillStyle = "#fff"; ctx.fillText("〜 議席かたづけタワー 〜", tx, ty + 46); ctx.globalAlpha = 1; }
+  }
+
   function frame(now) {
     var dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
     update(dt);
+    var ti = state === "intro" ? (now - introT0) / 1000 : 99;
+    if (state === "intro") {
+      if (ti >= 4.0 && !introDemo) {                // 椅子を取ると、議員さんが走って出ていく見本
+        introDemo = true; var it = takeFromQueue();
+        if (it) introChair = { kind: it.kind, color: it.color, x: 20, tx: 180 };
+      }
+      if (ti >= 5.2) finishIntro(false);
+    }
     drawScene();
 
-    // ぐらぐら(見た目だけ)
     var amp = (state === "move" || state === "fall" || state === "settle") && risk > 0.5 ? Math.pow((risk - 0.5) * 2, 2) * 6 : 0;
     var n = stack.length;
     for (var j = 0; j < n; j++) {
@@ -269,36 +467,45 @@
       drawChair(b.x + sway, sy(b.y0 + b.h), b.w, b.h, b.color, 0);
     }
     pieces.forEach(function (p) { drawChair(p.x, sy(p.yb + p.h), p.w, p.h, p.color, p.rot); });
-
-    if (hover) {
-      ctx.fillStyle = "#6b5a49"; rr(hover.x - 14, RAIL_Y - 14, 28, 14, 4); ctx.fill();
+    var hv = hover || introChair;
+    if (hv) {
+      ctx.fillStyle = "#6b5a49"; rr(hv.x - 14, RAIL_Y - 14, 28, 14, 4); ctx.fill();
       ctx.strokeStyle = "#6b5a49"; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(hover.x, RAIL_Y); ctx.lineTo(hover.x, HOVER_TOP); ctx.stroke();
-      drawChair(hover.x, HOVER_TOP, hover.kind.w, hover.kind.h, hover.color, 0);
-      // 落ちる場所のガイド(うすく)
-      if (n) { ctx.strokeStyle = "rgba(74,64,56,.18)"; ctx.setLineDash([4, 5]); ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(hv.x, RAIL_Y); ctx.lineTo(hv.x, HOVER_TOP); ctx.stroke();
+      drawChair(hv.x, HOVER_TOP, hv.kind.w, hv.kind.h, hv.color, 0);
+      if (hover && n) { ctx.strokeStyle = "rgba(74,64,56,.18)"; ctx.setLineDash([4, 5]); ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.moveTo(hover.x, HOVER_TOP + hover.kind.h); ctx.lineTo(hover.x, sy(stack[n - 1].y0 + stack[n - 1].h)); ctx.stroke(); ctx.setLineDash([]); }
     }
     if (falling) drawChair(falling.x, sy(falling.yb + falling.kind.h), falling.kind.w, falling.kind.h, falling.color, 0);
+    drawStrip(ti);
+    runners.forEach(drawRunner);
+    if (state === "intro") drawIntro(ti);
     requestAnimationFrame(frame);
   }
 
   // ---- 操作 ----
   $("start").addEventListener("click", begin);
   $("again").addEventListener("click", begin);
+  $("skip").addEventListener("click", function () { if (state === "intro") finishIntro(true); });
   $("drop").addEventListener("pointerdown", function (e) { e.preventDefault(); drop(); });
-  $("field").addEventListener("pointerdown", function (e) { if (e.target.closest("button")) return; drop(); });
+  $("field").addEventListener("pointerdown", function (e) {
+    if (e.target.closest("button")) return;
+    if (state === "intro") { finishIntro(true); return; }
+    drop();
+  });
   document.addEventListener("keydown", function (e) {
-    if (e.code === "Space" || e.key === " ") { e.preventDefault(); drop(); }
+    if (e.code === "Space" || e.key === " ") { e.preventDefault(); if (state === "intro") finishIntro(true); else drop(); }
   });
 
   if (location.hash === "#test") {   // 動作テスト用(ふつうは使われません)
-    window.__game = { analyze: analyze, drop: drop, begin: begin,
+    window.__game = { analyze: analyze, drop: drop, begin: begin, finishIntro: finishIntro,
       get state() { return state; }, get hoverX() { return hover ? hover.x : null; }, get hoverW() { return hover ? hover.kind.w : null; },
-      get top() { return stack.length ? stack[stack.length - 1] : null; }, get cleared() { return cleared; } };
+      get top() { return stack.length ? stack[stack.length - 1] : null; }, get cleared() { return cleared; },
+      get queueLen() { return queue.length; }, get runners() { return runners.length; }, get spawned() { return spawned; } };
   }
 
   updateBoard(); updateGauge();
+  startIntro();
   requestAnimationFrame(frame);
 })();
 </script>

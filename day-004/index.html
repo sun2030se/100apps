@@ -190,7 +190,7 @@
     queue.forEach(function (q, i) { q.tx = QUEUE_X[i]; });
     var n = it.people.length;
     it.people.forEach(function (look, i) {
-      runners.push({ x: it.x + (i - (n - 1) / 2) * 26, y: QUEUE_Y + 12, look: look, t: -i * 0.12, speed: rnd(130, 170),
+      runners.push({ x: it.x + (i - (n - 1) / 2) * 26, y: QUEUE_Y + 14, look: look, t: -i * 0.14, speed: rnd(190, 230),
                      bubble: i === 0 ? BUBBLES[Math.floor(Math.random() * BUBBLES.length)] : "" });
     });
     showNext();
@@ -285,8 +285,8 @@
       else if (!falling.hit && falling.yb < falling.tb - 140) { pieces.push({ x: falling.x, yb: falling.yb, w: falling.kind.w, h: falling.kind.h, color: falling.color, rot: 0, vx: 0, vy: 0, vr: 0 }); falling = null; miss(); }
     }
     pieces.forEach(function (p) { p.vy -= 1800 * dt; p.yb += p.vy * dt; p.x += p.vx * dt; p.rot += p.vr * dt; });
-    runners.forEach(function (r) { r.t += dt; if (r.t > 0) r.x -= r.speed * dt; });
-    runners = runners.filter(function (r) { return r.x > -40; });
+    runners.forEach(function (r) { r.t += dt; if (r.t > 0) r.x += r.speed * dt; });
+    runners = runners.filter(function (r) { return r.x < W + 40; });
     queue.forEach(function (q) { q.x += (q.tx - q.x) * Math.min(1, dt * 9); });
     if (introChair) introChair.x += (introChair.tx - introChair.x) * Math.min(1, dt * 4);
   }
@@ -352,17 +352,17 @@
   }
   function drawRunner(r) {
     if (r.t < 0) return;
-    drawPerson(r.x, r.y, 1.0, r.look, "run", r.t, -1);
-    var hx = r.x + 4, hy = r.y - 33;                                      // 汗
+    drawPerson(r.x, r.y, 1.0, r.look, "run", r.t, 1);
+    var hx = r.x - 4, hy = r.y - 33;                                      // 汗
     for (var i = 0; i < 4; i++) {
       var ph = (r.t * 3 + i / 4) % 1;
-      var dx = hx + 6 + 14 * ph + (i % 2) * 5, dy = hy - 4 - 14 * ph + 22 * ph * ph;
+      var dx = hx - 6 - 14 * ph - (i % 2) * 5, dy = hy - 4 - 14 * ph + 22 * ph * ph;
       ctx.globalAlpha = 1 - ph; ctx.fillStyle = "#7cc7ff";
       ctx.beginPath(); ctx.arc(dx, dy, 2.2, 0, 7); ctx.moveTo(dx - 2, dy - 0.5); ctx.lineTo(dx, dy - 5); ctx.lineTo(dx + 2, dy - 0.5); ctx.fill();
       ctx.globalAlpha = 1;
     }
     if (r.bubble && r.t < 1.2) {                                                             // ふきだし
-      var tx = clamp(r.x - 6, 38, W - 38), ty = r.y - 62;
+      var tx = clamp(r.x + 6, 38, W - 38), ty = r.y - 62;
       ctx.font = "bold 11px " + FONT; var tw = ctx.measureText(r.bubble).width + 12;
       ctx.fillStyle = "#fff"; rr(tx - tw / 2, ty - 10, tw, 18, 8); ctx.fill();
       ctx.beginPath(); ctx.moveTo(tx - 3, ty + 7); ctx.lineTo(tx + 1, ty + 13); ctx.lineTo(tx + 4, ty + 7); ctx.fill();

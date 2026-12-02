@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ミニ野球 バッティング</title>
+<style>
+  :root { --bg:#fffaf3; --ink:#3a3a3a; --sub:#8a8478; --accent:#ff8fa3; --card:#fff; --line:#f0e6d8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1e1c1a; --ink:#f1ece4; --sub:#a39d92; --accent:#ff9db0; --card:#2a2724; --line:#3a3631; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--ink);
+         font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  main { width:100%; max-width:392px; padding:16px 16px 24px; text-align:center; }
+  h1 { font-size:1.35rem; margin:0 0 8px; }
+
+  .board { display:flex; justify-content:space-between; align-items:center; background:#23303d; color:#fff; border-radius:12px;
+           padding:8px 14px; margin:0 0 8px; }
+  .score b { font-size:1.5rem; font-variant-numeric: tabular-nums; margin-left:4px; }
+  .score small { opacity:.7; }
+  .counts { display:flex; gap:12px; font-size:.85rem; align-items:center; }
+  .cnt { display:flex; align-items:center; gap:3px; }
+  .lamp { width:12px; height:12px; border-radius:50%; background:rgba(255,255,255,.18); display:inline-block; }
+  .cnt.b .on { background:#6fdc8c; } .cnt.s .on { background:#ffd54a; } .cnt.o .on { background:#ff6b6b; }
+  .ptype { min-height:1.6em; font-weight:700; margin:0 0 6px; }
+
+  .field { position:relative; width:100%; max-width:360px; margin:0 auto; border-radius:16px; overflow:hidden; touch-action:manipulation;
+           user-select:none; -webkit-user-select:none; border:1px solid var(--line); background:#8fd694; }
+  canvas { display:block; width:100%; height:auto; }
+  .pop { position:absolute; left:0; right:0; top:34%; text-align:center; font-size:2rem; font-weight:900; color:#fff;
+         text-shadow: 0 2px 0 rgba(0,0,0,.35), 0 0 12px rgba(0,0,0,.25); pointer-events:none; opacity:0; transform:scale(.8);
+         transition: opacity .15s, transform .15s; }
+  .pop.show { opacity:1; transform:scale(1); }
+  .pop.good { color:#ffe066; } .pop.bad { color:#ffb3b3; }
+  .overlay { position:absolute; inset:0; background:rgba(20,28,38,.72); color:#fff; display:flex; flex-direction:column;
+             justify-content:center; align-items:center; gap:10px; padding:20px; }
+  .overlay[hidden] { display:none; }
+  .overlay h2 { margin:0; font-size:1.5rem; }
+  .overlay p { margin:0; font-size:.95rem; line-height:1.6; }
+  .big { font-size:2.6rem; font-weight:900; color:#ffe066; }
+
+  button { font:inherit; border:0; border-radius:999px; cursor:pointer; background:var(--accent); color:#fff; }
+  button:active { transform: scale(.96); }
+  #start, #again { padding:12px 30px; font-size:1.1rem; margin-top:6px; }
+  #swing { width:100%; max-width:360px; margin:12px auto 0; display:block; padding:18px; font-size:1.4rem; font-weight:800; }
+  #swing:disabled { opacity:.5; }
+  .hint { color:var(--sub); font-size:.82rem; line-height:1.6; margin:10px 0 0; }
+  .back { display:block; margin-top:18px; color:var(--sub); font-size:.85rem; }
+  @media (prefers-reduced-motion: reduce) { .pop { transition:none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>⚾ ミニ野球 バッティング</h1>
+
+  <div class="board" aria-label="スコアボード">
+    <div class="score"><small>得点</small><b id="score">0</b></div>
+    <div class="counts">
+      <span class="cnt b" id="cb">B</span>
+      <span class="cnt s" id="cs">S</span>
+      <span class="cnt o" id="co">O</span>
+    </div>
+  </div>
+  <div class="ptype" id="ptype" aria-live="polite">&nbsp;</div>
+
+  <div class="field" id="field">
+    <canvas id="cv" role="img" aria-label="打席から見たグラウンド。ピッチャーが投げたボールが近づいてきます"></canvas>
+    <div class="pop" id="pop" aria-live="assertive"></div>
+    <div class="overlay" id="startOv">
+      <h2>3アウトで終わり</h2>
+      <p>ボールが手前のワクに来る<br>ちょうどのタイミングで「打つ!」</p>
+      <p>ワクから外れた球は<b>見送り</b>がおトク</p>
+      <button type="button" id="start">プレイボール!</button>
+    </div>
+    <div class="overlay" id="endOv" hidden>
+      <h2>ゲームセット</h2>
+      <div class="big"><span id="finalScore">0</span><small> 点</small></div>
+      <p id="rank"></p>
+      <p id="bestText"></p>
+      <button type="button" id="again">もう一度</button>
+    </div>
+  </div>
+
+  <button type="button" id="swing" disabled>打つ!</button>
+  <p class="hint">画面をタップしても打てます(PC は スペースキー)。ホームラン 4点 / 二塁打 2点 / ヒット 1点 / フォアボール 1点。音は出ないので、マナーモードでも大丈夫です。</p>
+  <a class="back" href="../">← 一覧にもどる</a>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var cv = $("cv"), ctx = cv.getContext("2d");
+  var W = 360, H = 480, dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  var ZONE = { x: 132, y: 330, w: 96, h: 100 };       // ストライクゾーン
+  var TYPES = [
+    { n: "ストレート", d: 0.95, curve: 0, w: 4 },
+    { n: "速球", d: 0.72, curve: 0, w: 3 },
+    { n: "カーブ", d: 1.35, curve: 1, w: 3 },
+    { n: "チェンジアップ", d: 1.2, curve: 0, w: 2 }
+  ];
+
+  var state = "idle";   // idle / ready / pitching / result / over
+  var score = 0, balls = 0, strikes = 0, outs = 0, pitchCount = 0;
+  var pitch = null, fx = null, bat = 0, hiddenAt = 0;
+  var best = 0;
+  try { best = parseInt(localStorage.getItem("day003_best"), 10) || 0; } catch (e) {}
+
+  function pick() {
+    var sum = TYPES.reduce(function (a, t) { return a + t.w; }, 0), r = Math.random() * sum;
+    for (var i = 0; i < TYPES.length; i++) { r -= TYPES[i].w; if (r < 0) return TYPES[i]; }
+    return TYPES[0];
+  }
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+
+  // ---- 表示の更新 ----
+  function lamps(el, label, n, on) {
+    var html = label + " ";
+    for (var i = 0; i < n; i++) html += '<span class="lamp' + (i < on ? " on" : "") + '"></span>';
+    el.innerHTML = html;
+  }
+  function updateBoard() {
+    $("score").textContent = score;
+    lamps($("cb"), "B", 3, balls); lamps($("cs"), "S", 2, strikes); lamps($("co"), "O", 2, outs);
+  }
+  function showPop(text, cls) {
+    var p = $("pop"); p.textContent = text; p.className = "pop show " + (cls || "");
+  }
+  function hidePop() { $("pop").className = "pop"; }
+
+  // ---- ゲームの流れ ----
+  function begin() {
+    score = 0; balls = 0; strikes = 0; outs = 0; pitchCount = 0; fx = null; pitch = null;
+    $("startOv").hidden = true; $("endOv").hidden = true;
+    $("swing").disabled = false;
+    updateBoard(); nextPitch();
+  }
+  function nextPitch() {
+    state = "ready"; pitch = null; fx = null; hidePop();
+    $("ptype").textContent = "構えて…";
+    setTimeout(function () { if (state === "ready") throwPitch(); }, 700 + Math.random() * 800);
+  }
+  function throwPitch() {
+    var t = pick(), inZone = Math.random() < 0.62, ex, ey;
+    if (inZone) { ex = rnd(ZONE.x + 10, ZONE.x + ZONE.w - 10); ey = rnd(ZONE.y + 10, ZONE.y + ZONE.h - 10); }
+    else {
+      var side = Math.floor(Math.random() * 4);
+      if (side === 0) { ex = ZONE.x - rnd(20, 60); ey = rnd(ZONE.y, ZONE.y + ZONE.h); }
+      else if (side === 1) { ex = ZONE.x + ZONE.w + rnd(20, 60); ey = rnd(ZONE.y, ZONE.y + ZONE.h); }
+      else if (side === 2) { ex = rnd(ZONE.x, ZONE.x + ZONE.w); ey = ZONE.y - rnd(20, 50); }
+      else { ex = rnd(ZONE.x, ZONE.x + ZONE.w); ey = ZONE.y + ZONE.h + rnd(16, 32); }
+    }
+    var speedUp = Math.max(0.78, 1 - pitchCount * 0.012);
+    pitch = { type: t.n, dur: t.d * speedUp, sx: 180 + rnd(-5, 5), sy: 120, ex: ex, ey: ey,
+              curve: t.curve ? (Math.random() < 0.5 ? -1 : 1) * rnd(50, 70) : 0,
+              start: performance.now(), inZone: inZone, swung: false, done: false };
+    pitchCount++;
+    state = "pitching";
+    $("ptype").textContent = t.n;
+  }
+
+  // ボールの位置(t: 0=投げた瞬間, 1=ホームベース)
+  function ballAt(t) {
+    var c = Math.min(t, 1);
+    var x = pitch.sx + (pitch.ex - pitch.sx) * c + pitch.curve * 4 * c * (1 - c);
+    var y = pitch.sy + (pitch.ey - pitch.sy) * Math.pow(c, 1.15);
+    var r = 4 + 14 * Math.pow(c, 1.6);
+    if (t > 1) y += (t - 1) * 90;
+    return { x: x, y: y, r: r };
+  }
+
+  // 打つ
+  function swing() {
+    if (state === "idle" || state === "over") return;
+    if (state !== "pitching" || pitch.swung || pitch.done) return;
+    var now = performance.now();
+    pitch.swung = true; bat = now;
+    var elapsed = (now - pitch.start) / 1000, d = elapsed - pitch.dur, a = Math.abs(d);
+    var pos = ballAt(elapsed / pitch.dur), dir = d < 0 ? -1 : 1, kind;
+    if (!pitch.inZone) kind = (a < 0.14 && Math.random() < 0.25) ? "foul" : "swingmiss";
+    else if (a <= 0.04) kind = "homer";
+    else if (a <= 0.075) kind = "double";
+    else if (a <= 0.12) kind = "single";
+    else if (a <= 0.20) kind = "foul";
+    else if (a <= 0.28) kind = "grounder";
+    else kind = "swingmiss";
+
+    if (kind === "homer") fx = { x: pos.x, y: pos.y, r: pos.r, dx: dir * rnd(40, 90), dy: -400, t0: now, dur: 1100 };
+    else if (kind === "double") fx = { x: pos.x, y: pos.y, r: pos.r, dx: dir * rnd(90, 130), dy: -280, t0: now, dur: 900 };
+    else if (kind === "single") fx = { x: pos.x, y: pos.y, r: pos.r, dx: dir * rnd(60, 110), dy: -170, t0: now, dur: 800 };
+    else if (kind === "foul") fx = { x: pos.x, y: pos.y, r: pos.r, dx: dir * 220, dy: -60, t0: now, dur: 700 };
+    else if (kind === "grounder") fx = { x: pos.x, y: pos.y, r: pos.r, dx: dir * 50, dy: -90, t0: now, dur: 1000 };
+    resolve(kind);
+  }
+
+  function strike() { strikes++; if (strikes >= 3) { outs++; resetCount(); return true; } return false; }
+  function resetCount() { balls = 0; strikes = 0; }
+
+  function resolve(kind) {
+    pitch.done = true; state = "result";
+    var msg, cls = "";
+    switch (kind) {
+      case "homer":     score += 4; resetCount(); msg = "ホームラン!! +4"; cls = "good"; break;
+      case "double":    score += 2; resetCount(); msg = "二塁打! +2"; cls = "good"; break;
+      case "single":    score += 1; resetCount(); msg = "ヒット! +1"; cls = "good"; break;
+      case "foul":      if (strikes < 2) strikes++; msg = "ファウル"; break;
+      case "grounder":  outs++; resetCount(); msg = "凡打…アウト"; cls = "bad"; break;
+      case "swingmiss": msg = strike() ? "空振り三振!" : "空振り!"; cls = "bad"; break;
+      case "looking":   msg = strike() ? "見逃し三振!" : "見逃し"; cls = "bad"; break;
+      case "ball":      balls++; if (balls >= 4) { score += 1; resetCount(); msg = "フォアボール +1"; cls = "good"; } else msg = "ボール"; break;
+    }
+    updateBoard(); showPop(msg, cls);
+    setTimeout(function () { if (outs >= 3) gameOver(); else nextPitch(); }, 1300);
+  }
+
+  function gameOver() {
+    state = "over"; hidePop(); $("swing").disabled = true; $("ptype").innerHTML = "&nbsp;";
+    var isBest = score > best;
+    if (isBest) { best = score; try { localStorage.setItem("day003_best", String(best)); } catch (e) {} }
+    $("finalScore").textContent = score;
+    $("rank").textContent = score >= 10 ? "スーパースター!" : score >= 6 ? "強打者!" : score >= 3 ? "いいバッティング!" : "次はもっと打てるはず!";
+    $("bestText").textContent = isBest && score > 0 ? "ベスト更新!" : "ベスト: " + best + " 点";
+    $("endOv").hidden = false;
+  }
+
+  // ---- 絵をかく ----
+  function drawScene(now) {
+    // 空と芝
+    var g = ctx.createLinearGradient(0, 0, 0, 160); g.addColorStop(0, "#bfe3ff"); g.addColorStop(1, "#e6f5ff");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, 160);
+    ctx.fillStyle = "#8fd694"; ctx.fillRect(0, 150, W, H - 150);
+    ctx.fillStyle = "#86cc8c";
+    for (var i = 0; i < 6; i++) ctx.fillRect(0, 160 + i * 56, W, 28);
+    // 内野の土
+    ctx.fillStyle = "#e8c9a0"; ctx.beginPath();
+    ctx.moveTo(180, 128); ctx.lineTo(335, 300); ctx.lineTo(180, 486); ctx.lineTo(25, 300); ctx.closePath(); ctx.fill();
+    // マウンド
+    ctx.fillStyle = "#d9b38c"; ctx.beginPath(); ctx.ellipse(180, 126, 26, 8, 0, 0, Math.PI * 2); ctx.fill();
+    // ピッチャー
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(173, 104, 14, 20);
+    ctx.fillStyle = "#ffd9b3"; ctx.beginPath(); ctx.arc(180, 98, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#e05a6d"; ctx.beginPath(); ctx.arc(180, 96, 8, Math.PI, 0); ctx.fill();
+    // ホームベース
+    ctx.fillStyle = "#fff"; ctx.beginPath();
+    ctx.moveTo(160, 446); ctx.lineTo(200, 446); ctx.lineTo(204, 458); ctx.lineTo(180, 472); ctx.lineTo(156, 458); ctx.closePath(); ctx.fill();
+    // ストライクゾーン
+    ctx.fillStyle = "rgba(255,255,255,.14)"; ctx.fillRect(ZONE.x, ZONE.y, ZONE.w, ZONE.h);
+    ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+    ctx.strokeRect(ZONE.x, ZONE.y, ZONE.w, ZONE.h); ctx.setLineDash([]);
+  }
+  function drawBall(x, y, r, alpha) {
+    ctx.globalAlpha = alpha == null ? 1 : alpha;
+    ctx.fillStyle = "#fff"; ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = "#e05a6d"; ctx.lineWidth = Math.max(1, r / 7);
+    ctx.beginPath(); ctx.arc(x - r * 0.9, y, r * 0.75, -0.9, 0.9); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x + r * 0.9, y, r * 0.75, Math.PI - 0.9, Math.PI + 0.9); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  function drawBat(now) {
+    var rest = -0.87, end = -3.05, ang = rest, dt = now - bat;
+    if (bat) {
+      if (dt < 160) { var k = dt / 160; ang = rest + (end - rest) * (1 - (1 - k) * (1 - k)); }
+      else if (dt < 520) ang = end;
+      else if (dt < 840) ang = end + (rest - end) * ((dt - 520) / 320);
+      else bat = 0;
+    }
+    var px = 262, py = 446, L = 130, ex = px + Math.cos(ang) * L, ey = py + Math.sin(ang) * L;
+    var mx = px + Math.cos(ang) * L * 0.3, my = py + Math.sin(ang) * L * 0.3;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#8a5a2b"; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(mx, my); ctx.stroke();
+    ctx.strokeStyle = "#d9a15f"; ctx.lineWidth = 13; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.fillStyle = "#ffd9b3"; ctx.beginPath(); ctx.arc(px, py, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.lineCap = "butt";
+  }
+
+  function frame(now) {
+    drawScene(now);
+    if (pitch) {
+      var t = (now - pitch.start) / (pitch.dur * 1000);
+      if (!pitch.done && !pitch.swung && t >= 1.12) {    // 見送り
+        resolve(pitch.inZone ? "looking" : "ball");
+      }
+      if (fx) {
+        var k = Math.min(1, (now - fx.t0) / fx.dur);
+        drawBall(fx.x + fx.dx * k, fx.y + fx.dy * k, Math.max(2, fx.r * (1 - 0.8 * k)), 1 - 0.6 * k);
+      } else if (t <= 1.35) {
+        var b = ballAt(t);
+        drawBall(b.x, b.y, b.r, t > 1 ? Math.max(0, 1 - (t - 1) * 2.5) : 1);
+      }
+    }
+    drawBat(now);
+    requestAnimationFrame(frame);
+  }
+
+  // ---- 操作 ----
+  $("start").addEventListener("click", begin);
+  $("again").addEventListener("click", begin);
+  $("swing").addEventListener("pointerdown", function (e) { e.preventDefault(); swing(); });
+  $("field").addEventListener("pointerdown", function (e) {
+    if (e.target.closest("button")) return;
+    swing();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.code === "Space" || e.key === " ") {
+      e.preventDefault();
+      if (state === "pitching") swing();
+    }
+  });
+  // 画面を切り替えている間は、投球を止める
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) hiddenAt = performance.now();
+    else if (hiddenAt && pitch && state === "pitching") { pitch.start += performance.now() - hiddenAt; hiddenAt = 0; }
+  });
+
+  updateBoard();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

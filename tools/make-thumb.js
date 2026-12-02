@@ -1,7 +1,8 @@
 // サムネイル画像(4:3)を作る道具。
 // 使い方: node tools/make-thumb.js day-001 [押すボタンのid] [待つ秒数] [写したい部分のCSSセレクタ]
 // 例: node tools/make-thumb.js day-001 btn 4.5 .stage
-// 補足: 環境変数 THUMB_JS に、ボタンを押す前に実行したい命令を書ける。THUMB_Y で切り取りの縦位置(既定30)を変えられる。
+// 補足: 環境変数 THUMB_JS に、ボタンを押す前に実行したい命令を書ける。THUMB_Y で切り取りの縦位置(既定30)を変えられる。THUMB_HASH でURLの末尾(例 #test)を付けられる。
+// THUMB_JS は、結果を返す命令(Promise)なら、終わるまで待ってから撮る。
 const { chromium } = require('playwright');
 const path = require('path');
 (async () => {
@@ -10,7 +11,7 @@ const path = require('path');
   const root = path.resolve(__dirname, '..');
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 480, height: 800 }, deviceScaleFactor: 1 });
-  await p.goto('file://' + path.join(root, dir, 'index.html'));
+  await p.goto('file://' + path.join(root, dir, 'index.html') + (process.env.THUMB_HASH || ''));
   if (process.env.THUMB_JS) { await p.evaluate(process.env.THUMB_JS); }
   if (btn && btn !== '-') { await p.click('#' + btn); }
   await p.waitForTimeout((Number(sec) || 0) * 1000);

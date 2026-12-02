@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>議席かたづけタワー</title>
+<style>
+  :root { --bg:#fffaf3; --ink:#3a3a3a; --sub:#8a8478; --accent:#ff8fa3; --card:#fff; --line:#f0e6d8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1e1c1a; --ink:#f1ece4; --sub:#a39d92; --accent:#ff9db0; --card:#2a2724; --line:#3a3631; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--ink);
+         font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  main { width:100%; max-width:392px; padding:16px 16px 24px; text-align:center; }
+  h1 { font-size:1.35rem; margin:0 0 8px; }
+
+  .board { display:flex; justify-content:space-between; align-items:center; background:#3b3128; color:#fff; border-radius:12px;
+           padding:8px 14px; margin:0 0 8px; gap:10px; }
+  .board small { opacity:.75; display:block; font-size:.7rem; line-height:1.2; }
+  .board b { font-size:1.6rem; font-variant-numeric: tabular-nums; line-height:1.1; }
+  .board .left { text-align:left; } .board .right { text-align:right; }
+  .wobble { flex:1; text-align:center; }
+  .gauge { height:10px; border-radius:999px; background:rgba(255,255,255,.2); overflow:hidden; margin-top:4px; }
+  .gauge i { display:block; height:100%; width:0; background:#6fdc8c; transition: width .12s, background .12s; }
+  .next { min-height:1.6em; font-size:.9rem; margin:0 0 6px; color:var(--sub); }
+  .next b { color:var(--ink); }
+
+  .field { position:relative; width:100%; max-width:360px; margin:0 auto; border-radius:16px; overflow:hidden; touch-action:manipulation;
+           user-select:none; -webkit-user-select:none; border:1px solid var(--line); background:#f3e9d6; }
+  canvas { display:block; width:100%; height:auto; }
+  .pop { position:absolute; left:0; right:0; top:28%; text-align:center; font-size:1.8rem; font-weight:900; color:#ffe066;
+         text-shadow: 0 2px 0 rgba(0,0,0,.4), 0 0 12px rgba(0,0,0,.25); pointer-events:none; opacity:0; transform:translateY(8px) scale(.9);
+         transition: opacity .15s, transform .15s; }
+  .pop.show { opacity:1; transform:none; }
+  .overlay { position:absolute; inset:0; background:rgba(40,30,22,.78); color:#fff; display:flex; flex-direction:column;
+             justify-content:center; align-items:center; gap:10px; padding:20px; }
+  .overlay[hidden] { display:none; }
+  .overlay h2 { margin:0; font-size:1.5rem; }
+  .overlay p { margin:0; font-size:.95rem; line-height:1.6; }
+  .bignum { font-size:2.6rem; font-weight:900; color:#ffe066; }
+
+  button { font:inherit; border:0; border-radius:999px; cursor:pointer; background:var(--accent); color:#fff; }
+  button:active { transform: scale(.96); }
+  #start, #again { padding:12px 30px; font-size:1.1rem; margin-top:6px; }
+  #drop { width:100%; max-width:360px; margin:12px auto 0; display:block; padding:18px; font-size:1.4rem; font-weight:800; }
+  #drop:disabled { opacity:.5; }
+  .hint { color:var(--sub); font-size:.82rem; line-height:1.6; margin:10px 0 0; }
+  .back { display:block; margin-top:18px; color:var(--sub); font-size:.85rem; }
+  @media (prefers-reduced-motion: reduce) { .pop, .gauge i { transition:none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>🪑 議席かたづけタワー</h1>
+
+  <div class="board" aria-label="スコアボード">
+    <div class="left"><small>のこり議席</small><b id="remain">30</b></div>
+    <div class="wobble"><small>ぐらぐら度</small><div class="gauge"><i id="gauge"></i></div></div>
+    <div class="right"><small>かたづけた</small><b id="done">0</b></div>
+  </div>
+  <div class="next" id="next" aria-live="polite">&nbsp;</div>
+
+  <div class="field" id="field">
+    <canvas id="cv" role="img" aria-label="議場の椅子を、横に動くクレーンから落として積み上げるゲームの画面"></canvas>
+    <div class="pop" id="pop" aria-live="assertive"></div>
+    <div class="overlay" id="startOv">
+      <h2>議場の椅子をかたづけよう</h2>
+      <p>いろんな椅子が左右に動きます。<br>「ここで落とす!」で、下の椅子の上に<br>そっと重ねて、高く積み上げます。</p>
+      <p>ずれすぎると「ぐらぐら度」が上がって、<br>最後は崩れます。のこり議席を ゼロに!</p>
+      <button type="button" id="start">はじめる</button>
+    </div>
+    <div class="overlay" id="endOv" hidden>
+      <h2 id="endTitle">ゲームセット</h2>
+      <div class="bignum"><span id="finalScore">0</span><small> 議席</small></div>
+      <p id="rank"></p>
+      <p id="bestText"></p>
+      <button type="button" id="again">もう一度</button>
+    </div>
+  </div>
+
+  <button type="button" id="drop" disabled>ここで落とす!</button>
+  <p class="hint">画面をタップしても落とせます(PC は スペースキー)。上の椅子とぴったり重なると「ぴったり!」。実在の人物・団体とは関係ありません。音は出ません。</p>
+  <a class="back" href="../">← 一覧にもどる</a>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var cv = $("cv"), ctx = cv.getContext("2d");
+  var W = 360, H = 480, dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  var GROUND = 440, PL = 30, PR = 330, TOTAL = 30, HOVER_TOP = 78, RAIL_Y = 46;
+  var KINDS = [
+    { n: "長椅子", w: 128, h: 22, wt: 3 },
+    { n: "ふつうの椅子", w: 72, h: 26, wt: 4 },
+    { n: "細い椅子", w: 38, h: 30, wt: 3 },
+    { n: "議長席", w: 98, h: 34, wt: 2 }
+  ];
+  var COLORS = ["#ffb3c1", "#a8e6cf", "#ffe08a", "#a5d8ff", "#d0bfff"];
+
+  var state = "idle";    // idle / move / fall / settle / collapse / over
+  var stack = [], pieces = [], hover = null, falling = null;
+  var cam = 0, camT = 0, t = 0, last = 0, cleared = 0, colorIdx = 0, nextKind = null, risk = 0, popTimer = 0;
+  var best = 0;
+  try { best = parseInt(localStorage.getItem("day004_best"), 10) || 0; } catch (e) {}
+
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function pickKind() {
+    var sum = KINDS.reduce(function (a, k) { return a + k.wt; }, 0), r = Math.random() * sum;
+    for (var i = 0; i < KINDS.length; i++) { r -= KINDS[i].wt; if (r < 0) return KINDS[i]; }
+    return KINDS[1];
+  }
+  function sy(up) { return GROUND - (up - cam); }          // 高さ(上向き)→画面のy
+
+  // ---- バランスの計算: 「上に乗っている全体の重心」が「下の椅子との重なり」に入っているか ----
+  function analyze(st) {
+    var n = st.length, worst = 0, failAt = -1, dir = 0, i, sumM = 0, sumMX = 0, com = [];
+    for (i = n - 1; i >= 0; i--) { var m = st[i].w * st[i].h; sumM += m; sumMX += m * st[i].x; com[i] = sumMX / sumM; }
+    for (i = 0; i < n; i++) {
+      var bl = i === 0 ? PL : st[i - 1].x - st[i - 1].w / 2, br = i === 0 ? PR : st[i - 1].x + st[i - 1].w / 2;
+      var L = Math.max(bl, st[i].x - st[i].w / 2), R = Math.min(br, st[i].x + st[i].w / 2), c = com[i];
+      if (R <= L || c < L - 0.01 || c > R + 0.01) {
+        if (failAt < 0) { failAt = i; dir = c > (bl + br) / 2 ? 1 : -1; }
+        worst = 1;
+      } else {
+        var r = Math.abs(c - (L + R) / 2) / ((R - L) / 2);
+        if (r > worst) worst = r;
+      }
+    }
+    return { risk: worst, failAt: failAt, dir: dir };
+  }
+
+  // ---- 表示の更新 ----
+  function updateBoard() {
+    $("remain").textContent = Math.max(0, TOTAL - cleared);
+    $("done").textContent = cleared;
+  }
+  function updateGauge() {
+    var g = $("gauge"), r = Math.max(0, Math.min(1, risk));
+    g.style.width = Math.round(r * 100) + "%";
+    g.style.background = r < 0.5 ? "#6fdc8c" : r < 0.8 ? "#ffd54a" : "#ff6b6b";
+  }
+  function showPop(text) {
+    var p = $("pop"); p.textContent = text; p.className = "pop show";
+    clearTimeout(popTimer); popTimer = setTimeout(function () { p.className = "pop"; }, 800);
+  }
+  function showNext() { $("next").innerHTML = nextKind ? "つぎ: <b>" + nextKind.n + "</b>" : "&nbsp;"; }
+
+  // ---- ゲームの流れ ----
+  function begin() {
+    stack = []; pieces = []; falling = null; hover = null; cleared = 0; cam = 0; camT = 0; risk = 0; colorIdx = 0; nextKind = pickKind();
+    $("startOv").hidden = true; $("endOv").hidden = true; $("drop").disabled = false;
+    updateBoard(); updateGauge(); spawn();
+  }
+  function spawn() {
+    var k = nextKind || pickKind(); nextKind = pickKind(); showNext();
+    hover = { kind: k, x: k.w / 2 + 6, dir: 1, color: COLORS[colorIdx++ % COLORS.length] };
+    state = "move";
+  }
+  function drop() {
+    if (state !== "move") return;
+    var k = hover.kind, top = stack.length ? stack[stack.length - 1] : null, x = hover.x;
+    var L = top ? top.x - top.w / 2 : PL, R = top ? top.x + top.w / 2 : PR;
+    var hit = Math.min(R, x + k.w / 2) - Math.max(L, x - k.w / 2) > 0;
+    falling = { x: x, kind: k, color: hover.color, yb: GROUND - (HOVER_TOP + k.h) + cam, vy: 0, tb: top ? top.y0 + top.h : 0, hit: hit };
+    hover = null; state = "fall";
+  }
+  function land() {
+    var f = falling, top = stack.length ? stack[stack.length - 1] : null, x = f.x, snapped = false;
+    if (top && Math.abs(x - top.x) <= 5) { x = top.x; snapped = true; }
+    stack.push({ x: x, w: f.kind.w, h: f.kind.h, y0: f.tb, color: f.color, kind: f.kind });
+    falling = null; cleared++; updateBoard();
+    var res = analyze(stack);
+    if (res.failAt >= 0) { cleared--; collapse(res.failAt, res.dir); return; }
+    risk = res.risk; updateGauge();
+    var topY = f.tb + f.kind.h; camT = Math.max(0, topY - 210);
+    showPop(snapped ? "ぴったり!" : "OK");
+    if (cleared >= TOTAL) { state = "settle"; setTimeout(function () { gameOver(true); }, 900); return; }
+    state = "settle"; setTimeout(function () { if (state === "settle") spawn(); }, 220);
+  }
+  function collapse(failAt, dir) {
+    var fallen = stack.splice(failAt);
+    fallen.forEach(function (b) {
+      pieces.push({ x: b.x, yb: b.y0, w: b.w, h: b.h, color: b.color, rot: 0, vx: dir * rnd(30, 110), vy: rnd(40, 160), vr: dir * rnd(0.6, 2.6) });
+    });
+    risk = 1; updateGauge(); updateBoard();
+    state = "collapse"; showPop("崩れた…");
+    setTimeout(function () { gameOver(false); }, 1700);
+  }
+  function miss() {
+    state = "collapse"; showPop("つみそこね…");
+    setTimeout(function () { gameOver(false); }, 1100);
+  }
+  function gameOver(win) {
+    state = "over"; $("drop").disabled = true; hover = null;
+    var isBest = cleared > best;
+    if (isBest) { best = cleared; try { localStorage.setItem("day004_best", String(best)); } catch (e) {} }
+    $("endTitle").textContent = win ? "議席ゼロ達成!" : "ゲームセット";
+    $("finalScore").textContent = cleared;
+    $("rank").textContent = win ? "完全にかたづきました。伝説です!" : cleared >= 20 ? "かたづけの達人!" : cleared >= 10 ? "議場のベテラン!" : cleared >= 5 ? "かたづけ上手!" : "まだまだ、見習い。";
+    $("bestText").textContent = isBest && cleared > 0 ? "ベスト更新!" : "ベスト: " + best + " 議席";
+    $("endOv").hidden = false;
+  }
+
+  // ---- 動かす ----
+  function update(dt) {
+    t += dt;
+    cam += (camT - cam) * Math.min(1, dt * 5);
+    if (state === "move" && hover) {
+      var speed = 110 + Math.min(220, cleared * 12), half = hover.kind.w / 2 + 6;
+      hover.x += hover.dir * speed * dt;
+      if (hover.x > W - half) { hover.x = W - half; hover.dir = -1; }
+      if (hover.x < half) { hover.x = half; hover.dir = 1; }
+    }
+    if (state === "fall" && falling) {
+      falling.vy += 2400 * dt; falling.yb -= falling.vy * dt;
+      if (falling.hit && falling.yb <= falling.tb) { falling.yb = falling.tb; land(); }
+      else if (!falling.hit && falling.yb < falling.tb - 140) { pieces.push({ x: falling.x, yb: falling.yb, w: falling.kind.w, h: falling.kind.h, color: falling.color, rot: 0, vx: 0, vy: 0, vr: 0 }); falling = null; miss(); }
+    }
+    pieces.forEach(function (p) { p.vy -= 1800 * dt; p.yb += p.vy * dt; p.x += p.vx * dt; p.rot += p.vr * dt; });
+  }
+
+  // ---- 絵をかく ----
+  function rr(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function drawChair(x, topY, w, h, color, rot) {
+    ctx.save(); ctx.translate(x, topY + h / 2); if (rot) ctx.rotate(rot);
+    rr(-w / 2, -h / 2, w, h, 6); ctx.fillStyle = color; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = "#4a4038"; ctx.stroke();
+    rr(-w / 2 + 3, -h / 2 + 3, w - 6, h * 0.38, 4); ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.fill();
+    if (w >= 70) {                                  // ボタン(クッションのかざり)
+      ctx.fillStyle = "rgba(74,64,56,.55)";
+      for (var bx = -w / 2 + 16; bx < w / 2 - 8; bx += 24) { ctx.beginPath(); ctx.arc(bx, h * 0.18, 2.2, 0, Math.PI * 2); ctx.fill(); }
+    }
+    ctx.restore();
+  }
+  function drawScene() {
+    var g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#f7efe0"); g.addColorStop(1, "#eadcc3");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // かべのパネル(ゆっくり動く)
+    ctx.strokeStyle = "rgba(160,120,70,.18)"; ctx.lineWidth = 2;
+    var off = (cam * 0.35) % 120;
+    for (var y = -120 + off; y < H; y += 120) { rr(24, y + 14, W - 48, 92, 8); ctx.stroke(); }
+    // 床(のこり議席ぶんの土台)
+    var fy = sy(0);
+    if (fy < H + 40) {
+      ctx.fillStyle = "#b98a56"; ctx.fillRect(0, fy, W, H - fy + 60);
+      ctx.fillStyle = "#d1a46d"; ctx.fillRect(0, fy, W, 8);
+      rr(PL, fy - 6, PR - PL, 14, 5); ctx.fillStyle = "#8d6338"; ctx.fill();
+    }
+    // クレーンのレール
+    ctx.strokeStyle = "#6b5a49"; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(0, RAIL_Y - 8); ctx.lineTo(W, RAIL_Y - 8); ctx.stroke();
+  }
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
+    update(dt);
+    drawScene();
+
+    // ぐらぐら(見た目だけ)
+    var amp = (state === "move" || state === "fall" || state === "settle") && risk > 0.5 ? Math.pow((risk - 0.5) * 2, 2) * 6 : 0;
+    var n = stack.length;
+    for (var j = 0; j < n; j++) {
+      var b = stack[j], sway = amp ? Math.sin(t * 3.4 + j * 0.5) * amp * (j / Math.max(1, n - 1)) : 0;
+      drawChair(b.x + sway, sy(b.y0 + b.h), b.w, b.h, b.color, 0);
+    }
+    pieces.forEach(function (p) { drawChair(p.x, sy(p.yb + p.h), p.w, p.h, p.color, p.rot); });
+
+    if (hover) {
+      ctx.fillStyle = "#6b5a49"; rr(hover.x - 14, RAIL_Y - 14, 28, 14, 4); ctx.fill();
+      ctx.strokeStyle = "#6b5a49"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(hover.x, RAIL_Y); ctx.lineTo(hover.x, HOVER_TOP); ctx.stroke();
+      drawChair(hover.x, HOVER_TOP, hover.kind.w, hover.kind.h, hover.color, 0);
+      // 落ちる場所のガイド(うすく)
+      if (n) { ctx.strokeStyle = "rgba(74,64,56,.18)"; ctx.setLineDash([4, 5]); ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(hover.x, HOVER_TOP + hover.kind.h); ctx.lineTo(hover.x, sy(stack[n - 1].y0 + stack[n - 1].h)); ctx.stroke(); ctx.setLineDash([]); }
+    }
+    if (falling) drawChair(falling.x, sy(falling.yb + falling.kind.h), falling.kind.w, falling.kind.h, falling.color, 0);
+    requestAnimationFrame(frame);
+  }
+
+  // ---- 操作 ----
+  $("start").addEventListener("click", begin);
+  $("again").addEventListener("click", begin);
+  $("drop").addEventListener("pointerdown", function (e) { e.preventDefault(); drop(); });
+  $("field").addEventListener("pointerdown", function (e) { if (e.target.closest("button")) return; drop(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.code === "Space" || e.key === " ") { e.preventDefault(); drop(); }
+  });
+
+  if (location.hash === "#test") {   // 動作テスト用(ふつうは使われません)
+    window.__game = { analyze: analyze, drop: drop, begin: begin,
+      get state() { return state; }, get hoverX() { return hover ? hover.x : null; }, get hoverW() { return hover ? hover.kind.w : null; },
+      get top() { return stack.length ? stack[stack.length - 1] : null; }, get cleared() { return cleared; } };
+  }
+
+  updateBoard(); updateGauge();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

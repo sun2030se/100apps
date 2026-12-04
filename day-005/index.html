@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>議席ふやしパズル</title>
+<style>
+  :root { --bg:#fffaf3; --ink:#3a3a3a; --sub:#8a8478; --accent:#e07a5f; --card:#fff; --line:#f0e6d8; --board:#d9c7a8; --cell:#e9dcc3; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1e1c1a; --ink:#f1ece4; --sub:#a39d92; --accent:#f0907a; --card:#2a2724; --line:#3a3631; --board:#4a4136; --cell:#3a3329; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink); font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  main { max-width:420px; margin:0 auto; padding:16px 16px 28px; text-align:center; }
+  h1 { font-size:1.3rem; margin:0 0 2px; }
+  .lead { margin:0 0 10px; color:var(--sub); font-size:.85rem; }
+  .chair { display:flex; align-items:center; gap:8px; margin:0 0 10px; text-align:left; }
+  .chair svg { width:54px; height:54px; flex:none; border-radius:12px; background:#2c2c34; }
+  .say { position:relative; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:8px 12px; font-size:.92rem; min-height:44px; flex:1; display:flex; align-items:center; }
+  .say::before { content:""; position:absolute; left:-7px; top:18px; width:12px; height:12px; background:var(--card); border-left:1px solid var(--line); border-bottom:1px solid var(--line); transform:rotate(45deg); }
+  .stats { display:flex; gap:8px; margin:0 0 10px; }
+  .stat { flex:1; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:4px 6px; font-size:.75rem; color:var(--sub); }
+  .stat b { display:block; font-size:1.2rem; color:var(--ink); line-height:1.3; }
+  .ladder { display:flex; justify-content:space-between; margin:0 0 10px; }
+  .ladder div { width:13%; font-size:.62rem; color:var(--sub); }
+  .ladder svg { width:100%; display:block; border-radius:8px; opacity:.28; filter:grayscale(1); }
+  .ladder div.on svg { opacity:1; filter:none; }
+  #board { position:relative; width:100%; aspect-ratio:1; background:var(--board); border-radius:14px; touch-action:none; user-select:none; -webkit-user-select:none; }
+  .cellbg { position:absolute; width:21.875%; height:21.875%; background:var(--cell); border-radius:8px; }
+  .tile { position:absolute; width:21.875%; height:21.875%; transition:left .12s ease-out, top .12s ease-out; }
+  .tile svg { width:100%; height:100%; display:block; }
+  .over { position:absolute; inset:0; border-radius:14px; background:rgba(30,28,26,.78); color:#fff; display:none; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:16px; }
+  .over.show { display:flex; }
+  .over h2 { margin:0; font-size:1.5rem; }
+  .over p { margin:0; font-size:.95rem; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:999px; padding:10px 24px; font-size:1rem; cursor:pointer; font-family:inherit; }
+  button.ghost { background:transparent; color:#fff; border:1px solid #fff; }
+  button:active { transform:scale(.96); }
+  .pad { display:grid; grid-template-columns:repeat(3,56px); grid-template-rows:repeat(2,44px); gap:6px; justify-content:center; margin:12px 0 4px; }
+  .pad button { padding:0; border-radius:12px; font-size:1.2rem; background:var(--card); color:var(--ink); border:1px solid var(--line); }
+  .pad .u { grid-column:2; grid-row:1; } .pad .l { grid-column:1; grid-row:2; } .pad .d { grid-column:2; grid-row:2; } .pad .r { grid-column:3; grid-row:2; }
+  .hint { color:var(--sub); font-size:.78rem; margin:6px 0 0; }
+  .back { display:block; margin-top:18px; color:var(--sub); font-size:.85rem; }
+  @media (prefers-reduced-motion: reduce) { .tile { transition:none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>🏛️ 議席ふやしパズル</h1>
+  <p class="lead">同じ議員さんを合体させて、議席をふやそう。目標は128議席!</p>
+
+  <div class="chair">
+    <svg id="chairFace" viewBox="0 0 100 100" aria-hidden="true"></svg>
+    <div class="say" id="say" aria-live="polite">ほっほっ、議席をふやすのじゃ。</div>
+  </div>
+
+  <div class="stats">
+    <div class="stat">いまの議席<b id="score">0</b></div>
+    <div class="stat">ベスト<b id="best">0</b></div>
+    <div class="stat">さいこう役職<b id="maxName">-</b></div>
+  </div>
+  <div class="ladder" id="ladder" aria-label="役職の進み具合"></div>
+
+  <div id="board" aria-label="4×4のマス">
+    <div class="over" id="over" role="status">
+      <h2 id="overTitle"></h2><p id="overMsg"></p>
+      <button id="again" type="button">もう一度あそぶ</button>
+      <button id="keep" class="ghost" type="button" style="display:none">つづける</button>
+    </div>
+  </div>
+
+  <div class="pad" aria-label="矢印ボタン">
+    <button class="u" type="button" data-d="up" aria-label="上">▲</button>
+    <button class="l" type="button" data-d="left" aria-label="左">◀</button>
+    <button class="d" type="button" data-d="down" aria-label="下">▼</button>
+    <button class="r" type="button" data-d="right" aria-label="右">▶</button>
+  </div>
+  <p class="hint">盤面をスワイプ(パソコンは矢印キー)。同じ議員さんがぶつかると、1つ上の役職になります。人物はすべて架空のイラストです。</p>
+  <a class="back" href="../">← 一覧にもどる</a>
+</main>
+<script>
+  // ランク(2議席 → 4 → 8 …)。人物は架空です。
+  var RANKS = [
+    { n: "新人",   bg: "#ffe9ef", hair: "#3a2d27", style: "short", skin: "#ffdcb8", suit: "#3d4b66", acc: "#d64550", glasses: false },
+    { n: "議員",   bg: "#ffe3cc", hair: "#5a3825", style: "long",  skin: "#ffe0c7", suit: "#8a5a7a", acc: "#ff8fa3", glasses: false },
+    { n: "ベテラン", bg: "#ffd9a0", hair: "#9a9a9a", style: "short", skin: "#f5d2ae", suit: "#46564a", acc: "#e5b84b", glasses: true },
+    { n: "委員長", bg: "#ffc7a6", hair: "#2b2b3a", style: "bob",   skin: "#f3cfa8", suit: "#d98a8a", acc: "#ffffff", glasses: false, badge: true },
+    { n: "副議長", bg: "#f6b5b5", hair: "#222222", style: "side",  skin: "#ffdcb8", suit: "#7a6a53", acc: "#4a90d9", glasses: false, sash: true },
+    { n: "議長",   bg: "#d9b8f0", hair: "#f2f2f2", style: "bald",  skin: "#f2c9a0", suit: "#2c2c34", acc: "#d4a017", glasses: true, sash: true },
+    { n: "議会",   bg: "#ffd54a", crowd: true }
+  ];
+  var NAMES_OVER = "大議会";
+  var GOAL = 128;
+  function rankOf(v) { return Math.min(Math.round(Math.log(v) / Math.LN2) - 1, RANKS.length - 1); }
+
+  function person(L, cx, s, y) {
+    var o = "<g transform='translate(" + cx + "," + y + ") scale(" + s + ")'>";
+    if (L.style === "long" || L.style === "bob") o += "<rect x='-17' y='-38' width='34' height='" + (L.style === "long" ? 34 : 28) + "' rx='12' fill='" + L.hair + "'/>";
+    o += "<path d='M-22 30 Q-22 6 0 6 Q22 6 22 30 Z' fill='" + L.suit + "'/>";
+    if (L.sash) o += "<path d='M-18 28 L8 8 L16 12 L-8 30 Z' fill='#e5b84b' opacity='.9'/>";
+    o += "<path d='M-4 8 L4 8 L0 24 Z' fill='" + L.acc + "'/>";
+    if (L.badge) o += "<circle cx='11' cy='20' r='4' fill='#fff' stroke='#d64550' stroke-width='2'/>";
+    o += "<circle cx='0' cy='-14' r='16' fill='" + L.skin + "'/>";
+    if (L.style === "bald") o += "<circle cx='-16' cy='-12' r='5' fill='" + L.hair + "'/><circle cx='16' cy='-12' r='5' fill='" + L.hair + "'/>";
+    else o += "<path d='M-17 -15 A17 17 0 0 1 17 -15 Q4 -22 -17 -15 Z' fill='" + L.hair + "'/>";
+    if (L.style === "side") o += "<rect x='-17' y='-32' width='20' height='8' rx='4' fill='" + L.hair + "'/>";
+    if (L.glasses) o += "<g fill='none' stroke='#2b2530' stroke-width='1.8'><circle cx='-6.5' cy='-13' r='5.5'/><circle cx='6.5' cy='-13' r='5.5'/><path d='M-1 -13 L1 -13'/></g>";
+    o += "<circle cx='-6.5' cy='-13' r='2.2' fill='#2b2530'/><circle cx='6.5' cy='-13' r='2.2' fill='#2b2530'/>";
+    o += "<path d='M-5 -4 Q0 1 5 -4' fill='none' stroke='#8a4b3a' stroke-width='1.8' stroke-linecap='round'/></g>";
+    return o;
+  }
+  function faceSVG(rk, value, bare) {
+    var R = RANKS[rk], o = "";
+    if (!bare) o += "<rect width='100' height='100' rx='12' fill='" + R.bg + "'/>";
+    if (R.crowd) {
+      var cl = [RANKS[0], RANKS[2], RANKS[1]];
+      o += person(cl[0], 26, 0.62, 62) + person(cl[2], 74, 0.62, 62) + person(cl[1], 50, 0.78, 66);
+    } else o += person(R, 50, 1.05, 60);
+    if (value) {
+      var big = value >= 100 ? 15 : 18;
+      o += "<text x='50' y='93' text-anchor='middle' font-size='" + big + "' font-weight='800' fill='#3a2d27' stroke='#fff' stroke-width='3' paint-order='stroke' font-family='system-ui,sans-serif'>" + value + "</text>";
+      o += "<text x='6' y='15' font-size='11' font-weight='700' fill='#3a2d27' font-family='system-ui,sans-serif'>" + (value > 128 ? NAMES_OVER : R.n) + "</text>";
+    }
+    return "<svg viewBox='0 0 100 100'>" + o + "</svg>";
+  }
+
+  // 上の議長
+  var CHAIR = { hair: "#f2f2f2", style: "bald", skin: "#f2c9a0", suit: "#2c2c34", acc: "#d4a017", glasses: true };
+  document.getElementById("chairFace").innerHTML = person(CHAIR, 50, 1.2, 66);
+  var sayEl = document.getElementById("say"), sayTimer = 0;
+  function say(t) {
+    sayEl.textContent = t;
+    if (sayEl.animate && !reduce) sayEl.animate([{ transform: "scale(.94)" }, { transform: "scale(1)" }], { duration: 220 });
+  }
+  var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // はしごの表示(役職の進み具合)
+  var ladder = document.getElementById("ladder");
+  RANKS.forEach(function (R, i) {
+    var d = document.createElement("div");
+    d.innerHTML = faceSVG(i, 0) + "<span>" + Math.pow(2, i + 1) + "</span>";
+    ladder.appendChild(d);
+  });
+
+  var board = document.getElementById("board");
+  var G = 2.5, CW = 21.875;
+  function posOf(i) { return G + i * (CW + G); }
+  for (var k = 0; k < 16; k++) {
+    var bg = document.createElement("div"); bg.className = "cellbg";
+    bg.style.left = posOf(k % 4) + "%"; bg.style.top = posOf(Math.floor(k / 4)) + "%";
+    board.insertBefore(bg, board.firstChild);
+  }
+
+  var grid, tiles, busy, score, maxV, over, won, keepGoing, best = 0;
+  try { best = parseInt(localStorage.getItem("day005_best"), 10) || 0; } catch (e) {}
+  var $score = document.getElementById("score"), $best = document.getElementById("best"), $max = document.getElementById("maxName");
+  var $over = document.getElementById("over");
+
+  function place(t) { t.el.style.left = posOf(t.c) + "%"; t.el.style.top = posOf(t.r) + "%"; }
+  function draw(t) { t.el.innerHTML = faceSVG(rankOf(t.v), t.v); }
+  function pop(el, from) {
+    if (reduce || !el.animate) return;
+    el.animate([{ transform: "scale(" + from + ")" }, { transform: "scale(1.15)", offset: .6 }, { transform: "scale(1)" }], { duration: 220 });
+  }
+  function makeTile(v, r, c) {
+    var el = document.createElement("div"); el.className = "tile";
+    var t = { v: v, r: r, c: c, el: el };
+    draw(t); place(t); board.appendChild(el); grid[r][c] = t; tiles.push(t);
+    return t;
+  }
+  function spawn() {
+    var empty = [];
+    for (var r = 0; r < 4; r++) for (var c = 0; c < 4; c++) if (!grid[r][c]) empty.push([r, c]);
+    if (!empty.length) return;
+    var p = empty[Math.floor(Math.random() * empty.length)];
+    var t = makeTile(Math.random() < 0.9 ? 2 : 4, p[0], p[1]);
+    pop(t.el, 0.2);
+  }
+  function stats() {
+    score = 0; maxV = 0;
+    tiles.forEach(function (t) { score += t.v; if (t.v > maxV) maxV = t.v; });
+    $score.textContent = score;
+    if (score > best) { best = score; try { localStorage.setItem("day005_best", String(best)); } catch (e) {} }
+    $best.textContent = best;
+    $max.textContent = maxV ? (maxV > 128 ? NAMES_OVER : RANKS[rankOf(maxV)].n) : "-";
+    var mr = maxV ? rankOf(maxV) : -1;
+    Array.prototype.forEach.call(ladder.children, function (d, i) { d.className = i <= mr ? "on" : ""; });
+  }
+  function canMove() {
+    for (var r = 0; r < 4; r++) for (var c = 0; c < 4; c++) {
+      var t = grid[r][c]; if (!t) return true;
+      if (c < 3 && grid[r][c + 1] && grid[r][c + 1].v === t.v) return true;
+      if (r < 3 && grid[r + 1][c] && grid[r + 1][c].v === t.v) return true;
+    }
+    return false;
+  }
+
+  var COMMENTS = {
+    4:   "ほう、議員が誕生じゃ。",
+    8:   "8議席じゃ。ベテランの風格じゃのう。",
+    16:  "おお、委員長が出たぞ。見事じゃ。",
+    32:  "32議席！副議長の誕生じゃ。",
+    64:  "ついに議長が出たか。わしの後継ぎじゃのう。",
+    128: "128議席！議会の成立じゃ。あっぱれ！"
+  };
+  var TIPS = ["すみっこに大きな議員を集めると、うまくいくぞ。", "あせらず、ひとつずつ合体させるのじゃ。", "席がうまってきたぞ。よく考えるのじゃ。"];
+
+  function newGame() {
+    Array.prototype.forEach.call(board.querySelectorAll(".tile"), function (e) { e.remove(); });
+    grid = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+    tiles = []; busy = false; over = false; won = false; keepGoing = false;
+    $over.className = "over";
+    spawn(); spawn(); stats();
+    say("ほっほっ、議席をふやすのじゃ。");
+  }
+
+  function move(dir) {
+    if (busy || over || (won && !keepGoing)) return false;
+    var moved = false, merges = [], newMax = 0;
+    for (var i = 0; i < 4; i++) {
+      var pos = [];
+      for (var k = 0; k < 4; k++) {
+        pos.push(dir === "left" ? [i, k] : dir === "right" ? [i, 3 - k] : dir === "up" ? [k, i] : [3 - k, i]);
+      }
+      var arr = [];
+      pos.forEach(function (p) { if (grid[p[0]][p[1]]) arr.push(grid[p[0]][p[1]]); });
+      pos.forEach(function (p) { grid[p[0]][p[1]] = 0; });
+      var out = [];
+      arr.forEach(function (t) {
+        var last = out[out.length - 1];
+        if (last && !last.merged && last.v === t.v) {
+          last.v *= 2; last.merged = true; t.into = last; merges.push(t);
+          if (last.v > newMax) newMax = last.v;
+          moved = true;
+        } else out.push(t);
+      });
+      out.forEach(function (t, idx) {
+        var p = pos[idx];
+        if (t.r !== p[0] || t.c !== p[1]) moved = true;
+        t.r = p[0]; t.c = p[1]; grid[p[0]][p[1]] = t;
+      });
+      merges.forEach(function (t) { if (t.into && t.r === undefined) return; });
+    }
+    if (!moved) return false;
+    merges.forEach(function (t) { t.r = t.into.r; t.c = t.into.c; });
+    tiles.forEach(place);
+    busy = true;
+    var prevMax = maxV;
+    setTimeout(function () {
+      merges.forEach(function (t) { t.el.remove(); tiles.splice(tiles.indexOf(t), 1); });
+      tiles.forEach(function (t) { if (t.merged) { t.merged = false; draw(t); pop(t.el, 1); } });
+      spawn(); stats(); busy = false;
+      if (newMax > prevMax && COMMENTS[newMax]) say(COMMENTS[newMax]);
+      else if (newMax > 128 && newMax > prevMax) say("おお、" + newMax + "議席じゃ！まだまだ増えるぞ。");
+      else if (!newMax && Math.random() < 0.08) say(TIPS[Math.floor(Math.random() * TIPS.length)]);
+      if (maxV >= GOAL && !won) {
+        won = true;
+        document.getElementById("overTitle").textContent = "議会が成立!";
+        document.getElementById("overMsg").textContent = "128議席を達成しました。いまの議席: " + score;
+        document.getElementById("keep").style.display = ""; $over.className = "over show";
+      } else if (!canMove()) {
+        over = true;
+        document.getElementById("overTitle").textContent = "席がうまった…";
+        document.getElementById("overMsg").textContent = "いまの議席: " + score + " / 最高の役職: " + $max.textContent;
+        document.getElementById("keep").style.display = "none"; $over.className = "over show";
+        say("ふむ…席がうまってしもうたのう。もう一度どうじゃ？");
+      }
+    }, reduce ? 0 : 130);
+    return true;
+  }
+
+  document.getElementById("again").addEventListener("click", newGame);
+  document.getElementById("keep").addEventListener("click", function () { keepGoing = true; $over.className = "over"; say("よかろう、まだ続けるのじゃな。"); });
+  document.querySelectorAll(".pad button").forEach(function (b) { b.addEventListener("click", function () { move(b.getAttribute("data-d")); }); });
+  document.addEventListener("keydown", function (e) {
+    var m = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", a: "left", d: "right", w: "up", s: "down" }[e.key];
+    if (m) { e.preventDefault(); move(m); }
+  });
+  var sx, sy;
+  board.addEventListener("touchstart", function (e) { var t = e.touches[0]; sx = t.clientX; sy = t.clientY; }, { passive: true });
+  board.addEventListener("touchend", function (e) {
+    if (sx == null) return;
+    var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
+  });
+  board.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
+
+  newGame();
+  if (location.hash === "#test") window.__game = {
+    move: move, newGame: newGame, stats: stats,
+    grid: function () { return grid.map(function (r) { return r.map(function (t) { return t ? t.v : 0; }); }); },
+    set: function (m) {
+      tiles.forEach(function (t) { t.el.remove(); }); tiles = [];
+      grid = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+      m.forEach(function (row, r) { row.forEach(function (v, c) { if (v) makeTile(v, r, c); }); }); stats();
+    }
+  };
+</script>
+</body>
+</html>

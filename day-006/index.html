@@ -27,7 +27,7 @@
   .card .nm small { font-weight:400; color:var(--sub); }
   .card ul { margin:4px 0 0; padding-left:1.1em; }
   .card li.lock { color:var(--sub); }
-  .scene { position:relative; width:100%; aspect-ratio:360/420; border-radius:12px; overflow:hidden; background:#4f9a4a; touch-action:manipulation; }
+  .scene { box-shadow:inset 0 0 40px rgba(0,0,0,.35); position:relative; width:100%; aspect-ratio:360/420; border-radius:12px; overflow:hidden; background:#4f9a4a; touch-action:manipulation; }
   .scene canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
   .grid { position:absolute; left:19.44%; width:61.11%; top:38.1%; aspect-ratio:1; display:grid; grid-template-columns:repeat(5,1fr); background:rgba(255,255,255,.14); border-radius:8px; padding:2px; gap:2px; z-index:2; }
   .cell { border:0; border-radius:4px; background:rgba(255,255,255,.10); position:relative; padding:0; cursor:pointer; font-size:1.25rem; line-height:1; }
@@ -41,7 +41,17 @@
   #slotL { left:-1%; } #slotR { right:-1%; }
   .batter { width:100%; display:block; overflow:visible; }
   .mk { position:absolute; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:50%; color:#fff; font-size:.7rem; font-weight:800; display:grid; place-items:center; border:2px solid #fff; pointer-events:none; z-index:3; }
-  .ballf { position:absolute; left:0; top:0; width:18px; height:18px; border-radius:50%; background:#fff; border:2px solid #d9534f; pointer-events:none; z-index:5; box-shadow:0 0 0 1px rgba(0,0,0,.25); }
+  .ballf { position:absolute; left:0; top:0; width:18px; height:18px; border-radius:50%; pointer-events:none; z-index:5;
+           background:radial-gradient(circle at 35% 30%, #fff 0 30%, #e9e9e9 60%, #b9b9b9 100%); box-shadow:0 1px 3px rgba(0,0,0,.45); }
+  .ballf::after { content:""; position:absolute; inset:3px 2px; border-left:1.5px solid #d9534f; border-right:1.5px solid #d9534f; border-radius:50%; }
+  .shd { position:absolute; left:0; top:0; width:16px; height:6px; margin:-3px 0 0 -8px; border-radius:50%; background:rgba(0,0,0,.35); pointer-events:none; z-index:3; }
+  .gauge { position:absolute; left:50%; top:2.5%; width:74%; transform:translateX(-50%); z-index:6; display:none; text-align:center; }
+  .gauge.show { display:block; }
+  .gauge .gl { color:#fff; font-size:.8rem; font-weight:800; text-shadow:0 1px 3px rgba(0,0,0,.8); margin-bottom:3px; }
+  .gauge .tr { position:relative; height:18px; border-radius:9px; border:2px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,.45); }
+  .gauge .cur { position:absolute; top:-6px; width:6px; height:26px; margin-left:-3px; border-radius:3px; background:#fff; box-shadow:0 0 0 2px #222, 0 2px 4px rgba(0,0,0,.5); }
+  .gauge .q { font-size:1.2rem; font-weight:900; font-style:italic; margin-top:4px; min-height:1.3em; -webkit-text-stroke:4px #222; paint-order:stroke fill; }
+
   .sfx { position:absolute; left:50%; top:5%; z-index:6; white-space:nowrap; font-weight:900; font-style:italic; font-size:clamp(2.2rem,12.5vw,3.4rem); line-height:1; letter-spacing:.02em; pointer-events:none; opacity:0;
          color:#ffe14a; -webkit-text-stroke:7px #c0262d; paint-order:stroke fill; text-shadow:0 4px 0 #7a1318, 0 8px 14px rgba(0,0,0,.45); }
   .sfx.hr { font-size:clamp(1.7rem,9.4vw,2.6rem); }
@@ -89,12 +99,13 @@
     <div class="lr"><span id="labL"></span><span>低め</span><span id="labR"></span></div>
     <div class="slot" id="slotL"></div><div class="slot" id="slotR"></div>
     <div class="sfx" id="sfx" aria-hidden="true"></div>
+    <div class="gauge" id="gauge"><div class="gl">タイミングよくタップ!</div><div class="tr" id="gtr"><div class="cur" id="gcur"></div></div><div class="q" id="gq"></div></div>
   </div>
 
   <div class="pitches" id="pitches" role="group" aria-label="球種"></div>
   <button id="sign" type="button" disabled>サインを出す</button>
   <p class="msg" id="msg" aria-live="polite">ストライクゾーン(黄色い9マス)のどこに投げさせる?</p>
-  <p class="hint">バッターのクセをよく読んで、球種とコースを選ぼう。同じ球ばかりだと、狙われます。人物はすべて架空です。</p>
+  <p class="hint">バッターのクセを読んで、球種とコースを選ぼう。サインを出したら、ゲージの緑で「いまだ!」。ずれると失投(ど真ん中やボール球)になります。人物はすべて架空です。</p>
   <a class="back" href="../">← 一覧にもどる</a>
 
   <div class="over" id="over" role="status">
@@ -192,13 +203,23 @@
     rs[0].setAttribute("class", S.bases[0] ? "on" : ""); rs[1].setAttribute("class", S.bases[1] ? "on" : ""); rs[2].setAttribute("class", S.bases[2] ? "on" : "");
   }
 
-  function batterSVG(t) {
-    return "<svg class='batter' viewBox='0 0 70 120' aria-hidden='true'>" +
-      "<rect x='24' y='84' width='9' height='30' rx='4' fill='#3a3a3a'/><rect x='36' y='84' width='9' height='30' rx='4' fill='#3a3a3a'/>" +
-      "<rect x='18' y='40' width='32' height='48' rx='10' fill='" + t.uni + "'/>" +
-      "<circle cx='34' cy='26' r='13' fill='#ffdcb8'/><path d='M20 24 A14 14 0 0 1 48 24 L48 20 A14 14 0 0 0 20 20 Z' fill='" + t.helm + "'/><path d='M20 25 A14 13 0 0 1 48 25 Z' fill='" + t.helm + "'/>" +
-      "<circle cx='30' cy='28' r='1.6' fill='#2b2530'/><circle cx='38' cy='28' r='1.6' fill='#2b2530'/>" +
-      "<g class='bat' style='transform-origin:44px 56px'><rect x='42' y='8' width='5' height='50' rx='2.5' fill='#d9a441'/><circle cx='44' cy='56' r='4' fill='#ffdcb8'/></g></svg>";
+  function batterSVG(t, num) {
+    return "<svg class='batter' viewBox='0 0 70 128' aria-hidden='true'><defs>" +
+      "<linearGradient id='bu' x1='0' x2='1'><stop offset='0' stop-color='#fff'/><stop offset='.55' stop-color='#eceff3'/><stop offset='1' stop-color='#b9c0c9'/></linearGradient>" +
+      "<radialGradient id='bh' cx='.35' cy='.3' r='.8'><stop offset='0' stop-color='#fff' stop-opacity='.7'/><stop offset='.3' stop-color='" + t.helm + "' stop-opacity='0'/></radialGradient>" +
+      "<linearGradient id='bp' x1='0' x2='1'><stop offset='0' stop-color='#f4f4f4'/><stop offset='1' stop-color='#a9afb8'/></linearGradient></defs>" +
+      "<ellipse cx='35' cy='122' rx='26' ry='5' fill='rgba(0,0,0,.3)'/>" +
+      "<path d='M22 84 L20 116 L31 116 L34 86 Z M38 86 L41 116 L52 116 L49 84 Z' fill='url(#bp)'/>" +
+      "<ellipse cx='25' cy='118' rx='8' ry='4' fill='#222'/><ellipse cx='47' cy='118' rx='8' ry='4' fill='#222'/>" +
+      "<path d='M16 48 Q16 38 35 38 Q54 38 54 48 L52 88 L18 88 Z' fill='url(#bu)'/>" +
+      "<path d='M16 50 L54 50' stroke='" + t.uni + "' stroke-width='3'/><rect x='18' y='84' width='34' height='4' fill='" + t.uni + "'/>" +
+      "<text x='35' y='76' text-anchor='middle' font-size='20' font-weight='900' fill='" + t.uni + "' font-family='system-ui,sans-serif'>" + num + "</text>" +
+      "<rect x='30' y='30' width='10' height='9' rx='3' fill='#f2c9a0'/>" +
+      "<ellipse cx='35' cy='22' rx='15' ry='14' fill='" + t.helm + "'/><ellipse cx='35' cy='22' rx='15' ry='14' fill='url(#bh)'/>" +
+      "<path d='M20 24 Q18 34 26 36 L28 26 Z' fill='" + t.helm + "'/>" +
+      "<g class='bat' style='transform-origin:48px 46px'><rect x='45' y='-6' width='6' height='54' rx='3' fill='#d9a441'/><rect x='45' y='-6' width='2.5' height='50' rx='1.2' fill='#f3cf85'/>" +
+      "<circle cx='48' cy='44' r='5' fill='#2b2b2b'/><circle cx='47' cy='51' r='5' fill='#2b2b2b'/></g>" +
+      "<path d='M52 52 Q56 48 49 45' stroke='url(#bu)' stroke-width='7' fill='none' stroke-linecap='round'/></svg>";
   }
 
   function newBatter() {
@@ -212,8 +233,8 @@
     S.b = 0; S.s = 0; S.hist = []; S.revealed = false;
     clearMarks(); renderCard();
     var L = S.batter.hand === "R";
-    $("slotL").innerHTML = L ? batterSVG(t) : ""; $("slotR").innerHTML = L ? "" : batterSVG(t);
-    var sv = document.querySelector(".batter"); if (sv && !L) sv.style.transform = "scaleX(-1)";
+    $("slotL").innerHTML = L ? batterSVG(t, (S.num - 1) % 9 + 1) : ""; $("slotR").innerHTML = L ? "" : batterSVG(t, (S.num - 1) % 9 + 1);
+    var sv = document.querySelector(".batter"); if (sv && !L) { sv.style.transform = "scaleX(-1)"; var tx = sv.querySelector("text"); tx.setAttribute("transform", "translate(70,0) scale(-1,1)"); }
     $("labL").textContent = L ? "← 内角" : "← 外角"; $("labR").textContent = L ? "外角 →" : "内角 →";
     setSel(null);
   }
@@ -222,13 +243,13 @@
     var hs = B.t.hints.map(function (h, i) { return i === 1 && !S.revealed ? "<li class='lock'>？？？(1球投げると分かる)</li>" : "<li>" + h + "</li>"; }).join("");
     $("card").innerHTML = "<div class='nm'>" + S.num + "人目 " + B.name + " <small>" + (B.hand === "R" ? "右打ち" : "左打ち") + "</small></div><ul>" + hs + "</ul>";
   }
-  function clearMarks() { Array.prototype.forEach.call(gw.querySelectorAll(".mk,.ballf"), function (e) { e.remove(); }); }
+  function clearMarks() { Array.prototype.forEach.call(gw.querySelectorAll(".mk,.ballf,.shd"), function (e) { e.remove(); }); }
 
   function setSel(rc) {
     selCell = rc;
     cells.forEach(function (b) { b.classList.remove("sel"); b.textContent = ""; });
     if (rc) { var b = cells[rc[0] * 5 + rc[1]]; b.classList.add("sel"); b.textContent = "🧤"; }
-    $("sign").disabled = !rc || S.busy;
+    if (!gauge) $("sign").disabled = !rc || S.busy;
   }
   function setPitch(id) {
     selPitch = id;
@@ -324,31 +345,84 @@
   cv.width = CW * DPR; cv.height = CH * DPR;
   var bgc = document.createElement("canvas"); bgc.width = cv.width; bgc.height = cv.height;
   function seeded(n) { var x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); }
+  function miniPlayer(g, x, y, s) {
+    g.save(); g.translate(x, y); g.scale(s, s);
+    g.fillStyle = "rgba(0,0,0,.25)"; g.beginPath(); g.ellipse(0, 0, 10, 3, 0, 0, 7); g.fill();
+    g.fillStyle = "#c9ccd3"; g.fillRect(-5, -14, 4, 14); g.fillRect(1, -14, 4, 14);
+    var gr = g.createLinearGradient(-8, 0, 8, 0); gr.addColorStop(0, "#fff"); gr.addColorStop(1, "#b9bec7");
+    g.fillStyle = gr; g.beginPath(); g.moveTo(-8, -30); g.lineTo(8, -30); g.lineTo(7, -13); g.lineTo(-7, -13); g.closePath(); g.fill();
+    g.fillStyle = "#ffdcb8"; g.beginPath(); g.arc(0, -36, 6, 0, 7); g.fill();
+    g.fillStyle = "#c0262d"; g.beginPath(); g.arc(0, -38, 6.3, Math.PI, 0); g.fill(); g.fillRect(-6.3, -38.5, 12.6, 2);
+    g.fillStyle = "#8a5a32"; g.beginPath(); g.arc(9, -20, 3.5, 0, 7); g.fill();
+    g.restore();
+  }
   (function drawBG() {
     var g = bgc.getContext("2d"); g.scale(DPR, DPR);
-    var sky = g.createLinearGradient(0, 0, 0, 90); sky.addColorStop(0, "#2a2a52"); sky.addColorStop(1, "#4a4678"); g.fillStyle = sky; g.fillRect(0, 0, CW, 92);
+    function arcY(x, amp) { var u = (x - 180) / 210; return -amp * (1 - u * u); }   // 奥(中央)ほど高く見える
+    var sky = g.createLinearGradient(0, 0, 0, 100); sky.addColorStop(0, "#151a3a"); sky.addColorStop(1, "#3c3f78"); g.fillStyle = sky; g.fillRect(0, 0, CW, 100);
+    [[30, -10], [330, -10]].forEach(function (L) {                                          // 照明
+      var r = g.createRadialGradient(L[0], L[1], 2, L[0], L[1], 110); r.addColorStop(0, "rgba(255,255,230,.55)"); r.addColorStop(1, "rgba(255,255,230,0)");
+      g.fillStyle = r; g.fillRect(0, 0, CW, 120);
+    });
     var cols = ["#e9a1a1", "#a1c9e9", "#f2e2a0", "#b9e0b0", "#d3b6ea", "#f0f0f0", "#e08a5a"];
-    for (var row = 0; row < 9; row++) for (var x = -3; x < CW + 6; x += 6) {
-      var n = row * 97 + x; g.fillStyle = cols[Math.floor(seeded(n) * cols.length)]; g.globalAlpha = .75;
-      g.beginPath(); g.arc(x + (row % 2) * 3, 8 + row * 7.6, 2.3, 0, 7); g.fill();
-      g.fillStyle = "#3a3566"; g.globalAlpha = .55; g.fillRect(x - 1.6 + (row % 2) * 3, 10 + row * 7.6, 3.4, 4);
+    for (var row = 0; row < 10; row++) {                                                     // 観客席(段ごとに少しずつ大きく)
+      var sz = 1.5 + row * .14, gap = 4 + row * .45;
+      for (var x = -4; x < CW + 6; x += gap) {
+        var yy = 10 + row * 6.6 + arcY(x, 10) * (1 - row / 14);
+        if (Math.floor((x + 400) / 64) % 5 === 0 && ((x + 400) % 64) < 5) continue;         // 通路
+        g.fillStyle = cols[Math.floor(seeded(row * 131 + Math.round(x * 3)) * cols.length)]; g.globalAlpha = .55 + row * .04;
+        g.beginPath(); g.arc(x, yy, sz, 0, 7); g.fill();
+      }
     }
     g.globalAlpha = 1;
-    g.fillStyle = "#1f4a33"; g.fillRect(0, 70, CW, 22);
+    // 外野フェンス(カーブ)
+    g.beginPath(); g.moveTo(0, 74 + arcY(0, 12));
+    for (var x2 = 0; x2 <= CW; x2 += 6) g.lineTo(x2, 74 + arcY(x2, 12));
+    for (x2 = CW; x2 >= 0; x2 -= 6) g.lineTo(x2, 95 + arcY(x2, 12) * .9);
+    g.closePath(); var wg = g.createLinearGradient(0, 60, 0, 96); wg.addColorStop(0, "#2f6b45"); wg.addColorStop(1, "#163a26"); g.fillStyle = wg; g.fill();
     var bn = ["#c0392b", "#2e86c1", "#f1c40f", "#27ae60"];
-    for (var bx = 6, i = 0; bx < CW; bx += 46, i++) { g.fillStyle = bn[i % 4]; g.fillRect(bx, 75, 38, 11); g.fillStyle = "rgba(255,255,255,.7)"; g.fillRect(bx + 4, 79, 30, 3); }
-    var y = 92, k = 0;
-    while (y < CH) { var h = 12 + (y - 92) * .09; g.fillStyle = k % 2 ? "#4f9a4a" : "#5aa855"; g.fillRect(0, y, CW, h + 1); y += h; k++; }
-    g.fillStyle = "#c28a56"; g.beginPath(); g.ellipse(180, 345, 330, 205, 0, 0, 7); g.fill();
-    g.fillStyle = "#b87d4a"; g.beginPath(); g.ellipse(180, 345, 330, 205, 0, 0, 7); g.globalAlpha = .0; g.fill(); g.globalAlpha = 1;
-    g.fillStyle = "#4f9a4a"; g.beginPath(); g.ellipse(180, 100, 150, 20, 0, 0, 7); g.globalAlpha = 0; g.fill(); g.globalAlpha = 1;
-    g.fillStyle = "#b5784a"; g.beginPath(); g.ellipse(180, 117, 38, 8.5, 0, 0, 7); g.fill();
-    g.fillStyle = "#cf9566"; g.beginPath(); g.ellipse(180, 115, 30, 6, 0, 0, 7); g.fill();
+    for (var bx = 4, i = 0; bx < CW; bx += 44, i++) {
+      var by = 78 + arcY(bx + 18, 12);
+      g.fillStyle = bn[i % 4]; g.fillRect(bx, by, 36, 10); g.fillStyle = "rgba(255,255,255,.75)"; g.fillRect(bx + 4, by + 4, 28, 2.4);
+    }
+    g.fillStyle = "#e2c34a"; g.beginPath(); for (x2 = 0; x2 <= CW; x2 += 6) g.lineTo(x2, 73 + arcY(x2, 12)); g.lineTo(CW, 75); g.lineTo(0, 75); g.globalAlpha = 0; g.fill(); g.globalAlpha = 1;
+    // 芝(手前ほど濃く)+ 放射状の刈り込み模様
+    g.save(); g.beginPath(); g.moveTo(0, 95 + arcY(0, 12) * .9); for (x2 = 0; x2 <= CW; x2 += 6) g.lineTo(x2, 95 + arcY(x2, 12) * .9); g.lineTo(CW, CH); g.lineTo(0, CH); g.closePath(); g.clip();
+    var gg = g.createLinearGradient(0, 80, 0, CH); gg.addColorStop(0, "#6cbf63"); gg.addColorStop(1, "#3e8a3a"); g.fillStyle = gg; g.fillRect(0, 80, CW, CH);
+    for (var k = -12; k <= 12; k += 2) {
+      g.fillStyle = "rgba(255,255,255,.06)"; g.beginPath(); g.moveTo(180, 40);
+      g.lineTo(180 + k * 60, CH + 80); g.lineTo(180 + (k + 1) * 60, CH + 80); g.closePath(); g.fill();
+    }
+    g.restore();
+    // 内野の土
+    var dg = g.createRadialGradient(180, 300, 20, 180, 300, 330); dg.addColorStop(0, "#d9a06a"); dg.addColorStop(1, "#a8713f");
+    g.fillStyle = dg; g.beginPath(); g.ellipse(180, 350, 340, 220, 0, Math.PI, 0); g.lineTo(520, CH); g.lineTo(-160, CH); g.closePath(); g.fill();
+    // 内野の芝(遠近のある四角)
+    var ig = g.createLinearGradient(0, 110, 0, 270); ig.addColorStop(0, "#6ab961"); ig.addColorStop(1, "#4b9a45");
+    g.fillStyle = ig; g.beginPath(); g.moveTo(180, 110); g.lineTo(300, 205); g.lineTo(180, 268); g.lineTo(60, 205); g.closePath(); g.fill();
+    // マウンド(盛り上がり)
+    var mg = g.createRadialGradient(176, 112, 2, 180, 117, 40); mg.addColorStop(0, "#e0ab78"); mg.addColorStop(1, "#a46d3d");
+    g.fillStyle = "rgba(0,0,0,.18)"; g.beginPath(); g.ellipse(181, 121, 40, 9, 0, 0, 7); g.fill();
+    g.fillStyle = mg; g.beginPath(); g.ellipse(180, 117, 38, 9, 0, 0, 7); g.fill();
     g.fillStyle = "#fff"; g.fillRect(173, 113, 14, 2.5);
-    g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 2.5;
-    g.beginPath(); g.moveTo(166, 412); g.lineTo(-90, 160); g.moveTo(194, 412); g.lineTo(450, 160); g.stroke();
-    g.lineWidth = 1.8; g.strokeRect(96, 372, 50, 46); g.strokeRect(214, 372, 50, 46);
-    g.fillStyle = "#fff"; g.beginPath(); g.moveTo(164, 400); g.lineTo(196, 400); g.lineTo(196, 409); g.lineTo(180, 418); g.lineTo(164, 409); g.closePath(); g.fill();
+    // 塁とライン
+    g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 2.4;
+    g.beginPath(); g.moveTo(167, 410); g.lineTo(-30, 70); g.moveTo(193, 410); g.lineTo(390, 70); g.stroke();
+    [[180, 96, 5], [306, 214, 7], [54, 214, 7]].forEach(function (b) {
+      g.fillStyle = "rgba(0,0,0,.25)"; g.beginPath(); g.ellipse(b[0] + 1, b[1] + 2, b[2], b[2] * .45, 0, 0, 7); g.fill();
+      g.fillStyle = "#fff"; g.beginPath(); g.moveTo(b[0] - b[2], b[1]); g.lineTo(b[0], b[1] - b[2] * .5); g.lineTo(b[0] + b[2], b[1]); g.lineTo(b[0], b[1] + b[2] * .5); g.closePath(); g.fill();
+    });
+    // 守っている選手(遠いほど小さく)
+    [[70, 98, .34], [180, 90, .3], [290, 98, .34], [130, 128, .42], [232, 128, .42], [56, 208, .55], [304, 208, .55]].forEach(function (f) { miniPlayer(g, f[0], f[1], f[2]); });
+    // バッターボックス(手前が広い台形)とホームベース(厚みつき)
+    g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 1.8;
+    g.beginPath(); g.moveTo(104, 372); g.lineTo(148, 372); g.lineTo(150, 420); g.lineTo(92, 420); g.closePath(); g.stroke();
+    g.beginPath(); g.moveTo(212, 372); g.lineTo(256, 372); g.lineTo(268, 420); g.lineTo(210, 420); g.closePath(); g.stroke();
+    g.fillStyle = "#9b9b9b"; g.beginPath(); g.moveTo(164, 404); g.lineTo(196, 404); g.lineTo(196, 410); g.lineTo(180, 419); g.lineTo(164, 410); g.closePath(); g.fill();
+    g.fillStyle = "#fff"; g.beginPath(); g.moveTo(164, 400); g.lineTo(196, 400); g.lineTo(196, 406); g.lineTo(180, 414); g.lineTo(164, 406); g.closePath(); g.fill();
+    // まわりを少し暗く(奥行き)
+    var vg = g.createRadialGradient(180, 230, 120, 180, 230, 330); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.35)");
+    g.fillStyle = vg; g.fillRect(0, 0, CW, CH);
   })();
 
   var KF = [
@@ -379,19 +453,22 @@
   function drawPitcher(g, po, hasBall, glow) {
     g.save(); g.fillStyle = "rgba(0,0,0,.22)"; g.beginPath(); g.ellipse(PX, PY + 24 * PS, 17, 4, 0, 0, 7); g.fill();
     g.translate(PX + po.bx * PS, PY + po.by * PS); g.scale(PS * po.sc, PS * po.sc); g.lineCap = "round"; g.lineJoin = "round";
-    g.strokeStyle = "#e8e8ee"; g.lineWidth = 6.5;                        // 足
+    g.strokeStyle = "#d9dce2"; g.lineWidth = 6.5;                        // 足
     g.beginPath(); g.moveTo(-6, 0); g.lineTo(-7, 12); g.lineTo(-7, 24); g.stroke();
     g.beginPath(); g.moveTo(6, 0); g.lineTo(po.Kx, po.Ky); g.lineTo(po.Fx, po.Fy); g.stroke();
     g.fillStyle = "#2a2a30"; g.beginPath(); g.ellipse(-7, 25, 5, 2.6, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(po.Fx, po.Fy + 1, 5, 2.6, 0, 0, 7); g.fill();
-    g.fillStyle = "#f4f4f8"; g.beginPath(); g.moveTo(-10, -26); g.lineTo(10, -26); g.lineTo(9, 3); g.lineTo(-9, 3); g.closePath(); g.fill();   // 体
+    var tg = g.createLinearGradient(-10, 0, 10, 0); tg.addColorStop(0, "#ffffff"); tg.addColorStop(.6, "#eceef2"); tg.addColorStop(1, "#aeb4bf");
+    g.fillStyle = tg; g.beginPath(); g.moveTo(-11, -26); g.quadraticCurveTo(0, -30, 11, -26); g.lineTo(9, 3); g.lineTo(-9, 3); g.closePath(); g.fill();   // 体(陰つき)
     g.fillStyle = "#c0262d"; g.fillRect(-9, -3, 18, 3.2);
     g.strokeStyle = "#f4f4f8"; g.lineWidth = 5;                          // 腕
     arm(g, -9, -25, po.Rx, po.Ry, 1); arm(g, 9, -25, po.Lx, po.Ly, -1);
     g.fillStyle = "#ffdcb8"; g.beginPath(); g.arc(po.Rx, po.Ry, 3, 0, 7); g.fill();
     g.fillStyle = "#8a5a32"; g.beginPath(); g.arc(po.Lx, po.Ly, 5.5, 0, 7); g.fill();
     if (hasBall) { g.fillStyle = "#fff"; g.beginPath(); g.arc(po.Rx - 1, po.Ry - 3, 2.8, 0, 7); g.fill(); g.strokeStyle = "#d9534f"; g.lineWidth = .8; g.stroke(); }
-    g.fillStyle = "#ffdcb8"; g.beginPath(); g.arc(0, -35, 8.5, 0, 7); g.fill();   // 頭
-    g.fillStyle = "#c0262d"; g.beginPath(); g.arc(0, -37, 9, Math.PI, 0); g.fill(); g.fillRect(-9, -38, 18, 2.4);
+    var hg = g.createRadialGradient(-3, -38, 1, 0, -35, 10); hg.addColorStop(0, "#ffe9d2"); hg.addColorStop(1, "#e8b88c");
+    g.fillStyle = hg; g.beginPath(); g.arc(0, -35, 8.5, 0, 7); g.fill();   // 頭
+    var cg = g.createLinearGradient(-9, -46, 9, -37); cg.addColorStop(0, "#ff5a5f"); cg.addColorStop(1, "#8e1a20");
+    g.fillStyle = cg; g.beginPath(); g.arc(0, -37, 9, Math.PI, 0); g.fill(); g.fillStyle = "#8e1a20"; g.fillRect(-9, -38, 18, 2.4); g.fillRect(-6, -37, 12, 2.2);
     g.fillStyle = "#2b2530"; g.beginPath(); g.arc(-3.2, -34, 1.2, 0, 7); g.fill(); g.beginPath(); g.arc(3.2, -34, 1.2, 0, 7); g.fill();
     g.restore();
     if (glow > 0) {
@@ -412,6 +489,7 @@
     }
     if (!po) { po = poseAt(0); po.by = Math.sin((now - t00) / 500) * .8; }
     drawPitcher(cx, po, !anim || hasBall, glow);
+    gaugeTick(now);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -442,19 +520,88 @@
     ], { duration: reduce ? 500 : 1300, fill: "forwards" });
   }
 
+  // ---- 打球が飛ぶ ----
+  function hitBall(kind, from) {
+    var k = gw.clientWidth / CW, side = Math.random() < .5 ? -1 : 1, P = [], dur = 1000, ground = null;
+    function c(x, y) { return { x: x * k, y: y * k }; }
+    var fx = from.x / k, fy = from.y / k;
+    if (kind === "HR") { var dx = 180 + side * rnd(30, 140); P = [[fx, fy, 1], [(fx + dx) / 2, -30, .6], [dx, 18, .16]]; dur = 1500; ground = [dx, 80]; }
+    else if (kind === "2B") { dx = 180 + side * rnd(90, 160); P = [[fx, fy, 1], [(fx + dx) / 2, 30, .55], [dx, 104, .25], [dx + side * 12, 96, .22], [dx + side * 20, 103, .2]]; dur = 1300; ground = [dx, 104]; }
+    else if (kind === "1B") { dx = 180 + side * rnd(25, 120); P = [[fx, fy, 1], [(fx + dx) / 2, 120, .6], [dx, 140, .32], [dx + side * 8, 132, .3], [dx + side * 14, 138, .28]]; dur = 1000; ground = [dx, 140]; }
+    else if (kind === "GO") { dx = 180 + side * rnd(25, 110); var gy = 190;
+      P = [[fx, fy, 1], [fx + (dx - fx) * .12, 392, .9], [fx + (dx - fx) * .35, 330, .7], [fx + (dx - fx) * .55, 300, .6], [fx + (dx - fx) * .75, 250, .5], [fx + (dx - fx) * .88, 236, .45], [dx, gy, .4]]; dur = 1000; }
+    else if (kind === "FO") { dx = 180 + side * rnd(0, 130); P = [[fx, fy, 1], [(fx + dx) / 2, -60, .55], [dx, 108, .26]]; dur = 1500; ground = [dx, 108]; }
+    else if (kind === "foul") { P = [[fx, fy, 1], [fx + side * 90, fy - 140, 1.4], [side > 0 ? CW + 40 : -40, -40, 1.8]]; dur = 520; }
+    else return;
+    if (reduce || FAST) dur = 150;
+    var el = document.createElement("div"); el.className = "ballf"; gw.appendChild(el);
+    var kf = P.map(function (q, i) { var pt = c(q[0], q[1]); return { transform: "translate(" + (pt.x - 9) + "px," + (pt.y - 9) + "px) scale(" + q[2] + ")", offset: i / (P.length - 1) }; });
+    if (kind === "HR" || kind === "FO" || kind === "2B") { kf[1].offset = .45; }
+    el.animate(kf, { duration: dur, easing: "linear", fill: "forwards" }).onfinish = function () { setTimeout(function () { el.remove(); }, 250); };
+    if (ground) {                                                         // 地面の影も一緒に動かす
+      var sh = document.createElement("div"); sh.className = "shd"; gw.appendChild(sh);
+      var a = c(fx, 404), b = c(ground[0], ground[1]);
+      sh.animate([{ transform: "translate(" + a.x + "px," + a.y + "px) scale(1)" }, { transform: "translate(" + b.x + "px," + b.y + "px) scale(.3)" }],
+                 { duration: dur * (P.length > 3 && kind !== "HR" ? .7 : 1), easing: "linear", fill: "forwards" }).onfinish = function () { setTimeout(function () { sh.remove(); }, 300); };
+    }
+  }
+
+  // ---- タイミングゲージ ----
+  var NICE = { ST: .17, SL: .14, FK: .11, CU: .13 }, OKW = .5;
+  var gauge = null, testStop = null;
+  function startGauge(pid, cb) {
+    var n = NICE[pid];
+    var g1 = 50 - n * 50, g2 = 50 + n * 50, y1 = 50 - OKW * 50, y2 = 50 + OKW * 50;
+    $("gtr").style.background = "linear-gradient(90deg,#e74c3c 0%,#e74c3c " + y1 + "%,#f1c40f " + y1 + "%,#f1c40f " + g1 + "%,#2ecc71 " + g1 + "%,#2ecc71 " + g2 + "%,#f1c40f " + g2 + "%,#f1c40f " + y2 + "%,#e74c3c " + y2 + "%)";
+    $("gq").textContent = ""; $("gauge").className = "gauge show";
+    gauge = { t0: performance.now(), v: 0, pid: pid, cb: cb, done: false };
+    $("sign").textContent = "いまだ!(タップ)"; $("sign").disabled = false;
+    if (FAST) stopGauge(testStop == null ? .5 : testStop);
+  }
+  function gaugeTick(now) {
+    if (!gauge || gauge.done) return;
+    var per = 1100, ph = ((now - gauge.t0) % per) / per;
+    gauge.v = ph < .5 ? ph * 2 : 2 - ph * 2;
+    $("gcur").style.left = (gauge.v * 100) + "%";
+    if (now - gauge.t0 > 3300) stopGauge(gauge.v);                          // 押し忘れ
+  }
+  function stopGauge(v) {
+    if (!gauge || gauge.done) return;
+    gauge.done = true; if (v == null) v = gauge.v;
+    $("gcur").style.left = (v * 100) + "%";
+    var d = Math.abs(v - .5) * 2, q = d <= NICE[gauge.pid] ? "nice" : d <= OKW ? "ok" : "bad";
+    var gq = $("gq"); gq.textContent = q === "nice" ? "ナイスピッチ!" : q === "ok" ? "まずまず" : "失投!";
+    gq.style.color = q === "nice" ? "#2ecc71" : q === "ok" ? "#f1c40f" : "#ff6b6b";
+    $("sign").textContent = "サインを出す"; $("sign").disabled = true;
+    var cb = gauge.cb;
+    setTimeout(function () { $("gauge").className = "gauge"; gauge = null; }, FAST ? 0 : 700);
+    cb(q);
+  }
+  gw.addEventListener("pointerdown", function (e) { if (gauge && !gauge.done) { e.preventDefault(); stopGauge(); } });
+
   // ---- 1球投げる ----
-  function throwPitch(forceCell) {
+  function throwPitch() {
+    if (gauge && !gauge.done) { stopGauge(); return; }
     if (S.busy || S.over || !selCell) return;
     S.busy = true; $("sign").disabled = true;
-    var pid = selPitch, tr = selCell[0], tc = selCell[1], shifted = false;
-    if (Math.random() < CTRL[pid]) {
+    msg("ゲージの<b>緑</b>でタップ!");
+    startGauge(selPitch, function (q) { pitchWith(q); });
+  }
+  function pitchWith(q) {
+    var pid = selPitch, tr = selCell[0], tc = selCell[1], shifted = false, note = "";
+    if (q === "ok" && Math.random() < CTRL[pid]) {
       var dr = 0, dc = 0; while (!dr && !dc) { dr = Math.floor(rnd(-1, 2)); dc = Math.floor(rnd(-1, 2)); }
       var nr = clamp(tr + dr, 0, 4), nc = clamp(tc + dc, 0, 4);
       if (nr !== tr || nc !== tc) { tr = nr; tc = nc; shifted = true; }
+    } else if (q === "bad") {
+      shifted = true;
+      if (Math.random() < .5) { tr = 2; tc = 2; note = "失投!ど真ん中に入った…"; }
+      else { var ring = []; for (var r = 0; r < 5; r++) for (var c = 0; c < 5; c++) if (r === 0 || r === 4 || c === 0 || c === 4) ring.push([r, c]);
+             var pk = pickOf(ring); tr = pk[0]; tc = pk[1]; note = "失投!すっぽ抜けた…"; }
     }
     var prev = S.hist[S.hist.length - 1], prev2 = S.hist[S.hist.length - 2];
     var res = judge(S.batter, pid, tr, tc, prev, prev2, S.s);
-    msg("ピッチャー、振りかぶって…");
+    msg(q === "nice" ? "ナイスピッチ!ねらい通りに…" : q === "ok" ? "ピッチャー、振りかぶって…" : "あっ、失投…!");
     resetBat();
     var dur = PBY[pid].dur; if (reduce || FAST) dur = 120;
     pitchAnim(function (hand) {
@@ -462,9 +609,11 @@
       flyBall(pid, tr, tc, hand, function () {
         S.hist.push({ pid: pid, r: tr, c: tc });
         mark(tr, tc, S.hist.length, res.kind);
-        var out_ = apply(PBY[pid], res, shifted);
+        var out_ = apply(PBY[pid], res, shifted && !note);
+        if (note) out_.text += "<br><small>(" + note + ")</small>";
         if (!S.revealed) { S.revealed = true; renderCard(); }
         showSfx(res.kind, out_);
+        hitBall(res.kind, cellCenter(tr, tc));
         renderBar(); msg(out_.text);
         setSel(null);
         setTimeout(function () {
@@ -473,7 +622,7 @@
           S.busy = false; renderBar();
           if (!out_.endAB) msg("つぎのサインを出そう。");
           else msg("つぎのバッター! まずはクセをチェック。");
-        }, out_.endAB ? 1700 : 1100);
+        }, FAST ? 50 : (out_.endAB ? 1900 : 1200));
       });
     });
   }
@@ -499,7 +648,7 @@
   start();
   if (location.hash === "#test") window.__game = {
     S: function () { return S; }, judge: judge, TYPES: TYPES, PITCHES: PITCHES,
-    setFast: function (v) { FAST = v; }, sel: function (pid, r, c) { setPitch(pid); setSel([r, c]); }, go: function () { throwPitch(); }
+    setFast: function (v) { FAST = v; }, setStop: function (v) { testStop = v; }, stop: function (v) { stopGauge(v); }, sel: function (pid, r, c) { setPitch(pid); setSel([r, c]); }, go: function () { throwPitch(); }
   };
 </script>
 </body>

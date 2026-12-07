@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>キャッチャー配球ゲーム</title>
+<style>
+  :root { --bg:#f3f8ef; --ink:#2f3a2c; --sub:#78856f; --accent:#d9534f; --card:#fff; --line:#dbe6d2; --grass:#cfe6bf; --zone:#fff8e1; --zoneLine:#c9a227; --ball:#e9f1e2; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#161b14; --ink:#eaf1e4; --sub:#9aa891; --accent:#ef7b77; --card:#232a20; --line:#35402f; --grass:#26331f; --zone:#3b3720; --zoneLine:#d6b73a; --ball:#1d251a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink); font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  main { max-width:440px; margin:0 auto; padding:14px 14px 28px; text-align:center; position:relative; }
+  h1 { font-size:1.25rem; margin:0 0 2px; }
+  .lead { margin:0 0 10px; color:var(--sub); font-size:.82rem; }
+  .bar { display:flex; justify-content:space-between; align-items:center; gap:6px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:6px 10px; font-size:.78rem; margin:0 0 8px; }
+  .bar b { font-size:1.05rem; }
+  .bar .c { text-align:left; line-height:1.35; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; border:1.5px solid var(--sub); margin-right:2px; vertical-align:middle; }
+  .dot.on.b { background:#3b9b57; border-color:#3b9b57; } .dot.on.s { background:#e7b416; border-color:#e7b416; } .dot.on.o { background:#d9534f; border-color:#d9534f; }
+  .bases { width:40px; height:34px; }
+  .bases rect { fill:var(--line); transform-box:fill-box; transform-origin:center; transform:rotate(45deg); }
+  .bases rect.on { fill:#e7b416; }
+  .card { text-align:left; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:8px 12px; margin:0 0 8px; font-size:.85rem; }
+  .card .nm { font-weight:800; font-size:.98rem; }
+  .card .nm small { font-weight:400; color:var(--sub); }
+  .card ul { margin:4px 0 0; padding-left:1.1em; }
+  .card li.lock { color:var(--sub); }
+  .field { display:flex; align-items:flex-end; gap:0; }
+  .slot { flex:0 0 17%; display:flex; align-items:flex-end; justify-content:center; padding-bottom:30px; }
+  .batter { width:100%; max-width:64px; overflow:visible; }
+  .gw { flex:1; position:relative; }
+  .lr { display:flex; justify-content:space-between; font-size:.7rem; color:var(--sub); padding:2px 2px; }
+  .grid { display:grid; grid-template-columns:repeat(5,1fr); aspect-ratio:1; background:var(--grass); border-radius:10px; padding:3px; gap:2px; }
+  .cell { border:0; border-radius:5px; background:var(--ball); position:relative; padding:0; cursor:pointer; font-size:1.3rem; line-height:1; }
+  .cell.zone { background:var(--zone); outline:1.5px solid var(--zoneLine); outline-offset:-1.5px; }
+  .cell.sel { box-shadow:inset 0 0 0 3px var(--accent); }
+  .cell:disabled { cursor:default; }
+  .mk { position:absolute; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:50%; color:#fff; font-size:.7rem; font-weight:800; display:grid; place-items:center; border:2px solid #fff; pointer-events:none; }
+  .ballf { position:absolute; left:0; top:0; width:18px; height:18px; border-radius:50%; background:#fff; border:2px solid #d9534f; pointer-events:none; z-index:3; box-shadow:0 0 0 1px rgba(0,0,0,.2); }
+  .pitches { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:10px 0 8px; }
+  .pitches button { background:var(--card); color:var(--ink); border:2px solid var(--line); border-radius:10px; padding:6px 2px; font-size:.82rem; font-weight:700; font-family:inherit; cursor:pointer; }
+  .pitches button small { display:block; font-weight:400; color:var(--sub); font-size:.65rem; }
+  .pitches button[aria-pressed="true"] { border-color:var(--accent); background:color-mix(in srgb, var(--accent) 14%, var(--card)); }
+  #sign { width:100%; background:var(--accent); color:#fff; border:0; border-radius:999px; padding:12px; font-size:1.05rem; font-weight:700; font-family:inherit; cursor:pointer; }
+  #sign:disabled { opacity:.45; cursor:default; }
+  #sign:active:not(:disabled) { transform:scale(.97); }
+  .msg { min-height:3.2em; margin:10px 0 0; font-size:.92rem; line-height:1.5; }
+  .msg strong { font-size:1.15rem; }
+  .over { position:absolute; inset:0; background:rgba(20,24,18,.88); color:#fff; display:none; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:20px; border-radius:14px; z-index:5; }
+  .over.show { display:flex; }
+  .over h2 { margin:0; font-size:1.5rem; }
+  .over p { margin:0; line-height:1.6; }
+  .over button { background:var(--accent); color:#fff; border:0; border-radius:999px; padding:10px 26px; font-size:1rem; font-family:inherit; cursor:pointer; }
+  .hint { color:var(--sub); font-size:.76rem; margin:10px 0 0; }
+  .back { display:block; margin-top:14px; color:var(--sub); font-size:.85rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🧤 キャッチャー配球ゲーム</h1>
+  <p class="lead">あなたはキャッチャー。サインを出して、バッターを打ち取ろう。</p>
+
+  <div class="bar">
+    <div class="c">3回までの勝負<br><b id="inn">1回</b> <span id="outs"></span></div>
+    <div class="c">失点 <b id="runs">0</b><br>奪三振 <b id="ks">0</b></div>
+    <div class="c">B <span id="bs"></span><br>S <span id="ss"></span></div>
+    <svg class="bases" id="bases" viewBox="0 0 40 34" aria-label="ランナー">
+      <rect x="25" y="14" width="10" height="10"/><rect x="15" y="4" width="10" height="10"/><rect x="5" y="14" width="10" height="10"/>
+    </svg>
+  </div>
+
+  <div class="card" id="card"></div>
+
+  <div class="field">
+    <div class="slot" id="slotL"></div>
+    <div class="gw" id="gw">
+      <div class="lr"><span></span><span>高め</span><span></span></div>
+      <div class="grid" id="grid"></div>
+      <div class="lr"><span id="labL"></span><span>低め</span><span id="labR"></span></div>
+    </div>
+    <div class="slot" id="slotR"></div>
+  </div>
+
+  <div class="pitches" id="pitches" role="group" aria-label="球種"></div>
+  <button id="sign" type="button" disabled>サインを出す</button>
+  <p class="msg" id="msg" aria-live="polite">ストライクゾーン(黄色い9マス)のどこに投げさせる?</p>
+  <p class="hint">バッターのクセをよく読んで、球種とコースを選ぼう。同じ球ばかりだと、狙われます。人物はすべて架空です。</p>
+  <a class="back" href="../">← 一覧にもどる</a>
+
+  <div class="over" id="over" role="status">
+    <h2 id="oTitle"></h2><p id="oMsg"></p><button id="again" type="button">もう一度あそぶ</button>
+  </div>
+</main>
+<script>
+  var PITCHES = [
+    { id: "ST", n: "ストレート", kmh: 150, dur: 520 },
+    { id: "SL", n: "スライダー", kmh: 135, dur: 620 },
+    { id: "FK", n: "フォーク",   kmh: 130, dur: 700 },
+    { id: "CU", n: "カーブ",     kmh: 110, dur: 920 }
+  ];
+  var CTRL = { ST: 0.12, SL: 0.2, FK: 0.3, CU: 0.25 };   // ねらいがズレる確率
+
+  // バッターのタイプ(すべて架空)。ps=球種ごとの得意さ、m○○=コースごとの得意さ
+  var TYPES = [
+    { id: "slug", uni: "#c0392b", helm: "#222", ps: { ST: .6, SL: -.1, FK: -.4, CU: -.35 }, mIn: .3, mOut: -.2, mHigh: 0, mLow: 0, mEdge: 0, mCenter: .4, chase: .35, swing: .85,
+      hints: ["速いストレートが大好物", "変化球はちょっと苦手そう"] },
+    { id: "meet", uni: "#2e86c1", helm: "#1b4f72", ps: { ST: .15, SL: .2, FK: .1, CU: .2 }, mIn: -.15, mOut: .45, mHigh: 0, mLow: 0, mEdge: 0, mCenter: .35, chase: .1, swing: .7,
+      hints: ["外角の球をきれいに流し打つ", "ボール球は見逃しがち"] },
+    { id: "inner", uni: "#7d3c98", helm: "#4a235a", ps: { ST: .1, SL: .1, FK: .1, CU: .1 }, mIn: -.8, mOut: .45, mHigh: 0, mLow: 0, mEdge: 0, mCenter: .35, chase: .25, swing: .8,
+      hints: ["内角が苦手で、のけぞってしまう", "外角は得意"] },
+    { id: "low", uni: "#239b56", helm: "#145a32", ps: { ST: .3, SL: 0, FK: 0, CU: -.1 }, mIn: 0, mOut: 0, mHigh: -.7, mLow: .5, mEdge: 0, mCenter: .35, chase: .3, swing: .85,
+      hints: ["高めのボールに手が出ない", "低めはしっかり打ち返す"] },
+    { id: "brk", uni: "#d68910", helm: "#7e5109", ps: { ST: -.55, SL: .5, FK: .2, CU: .55 }, mIn: 0, mOut: 0, mHigh: 0, mLow: 0, mEdge: 0, mCenter: .35, chase: .2, swing: .8,
+      hints: ["変化球にタイミングが合う", "ストレートには差し込まれる"] },
+    { id: "wild", uni: "#cb4335", helm: "#641e16", ps: { ST: .1, SL: 0, FK: -.7, CU: 0 }, mIn: 0, mOut: 0, mHigh: 0, mLow: 0, mEdge: 0, mCenter: .35, chase: .65, swing: .95,
+      hints: ["なんでもフルスイング", "ボール球にも手を出す(フォークが苦手)"] },
+    { id: "eye", uni: "#117a65", helm: "#0b5345", ps: { ST: .25, SL: .25, FK: .25, CU: .25 }, mIn: 0, mOut: 0, mHigh: 0, mLow: 0, mEdge: -.55, mCenter: .75, chase: .04, swing: .6,
+      hints: ["ボール球は絶対に振らない", "ど真ん中は打ち頃、ぎりぎりは苦手"] }
+  ];
+  var NAMES = ["ドカ山", "ひまわり", "かみなり", "くろまめ", "みどり川", "あらし", "てんま", "ぶんぶん", "どんぐり", "さくら山", "ほしの", "つむじ"];
+  var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function pickOf(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var PBY = {}; PITCHES.forEach(function (p) { PBY[p.id] = p; });
+
+  // ---- 1球の結果を決める(状態を変えない) ----
+  function judge(b, pid, r, c, prev, prev2, strikes, rng) {
+    rng = rng || Math.random;
+    var inZone = r >= 1 && r <= 3 && c >= 1 && c <= 3;
+    var rel = b.hand === "R" ? c : 4 - c;
+    var h = b.t.ps[pid], note = "";
+    if (inZone) h += (r === 2 && c === 2) ? b.t.mCenter : b.t.mEdge;
+    if (rel <= 1) h += b.t.mIn; if (rel >= 3) h += b.t.mOut;
+    if (r <= 1) h += b.t.mHigh; if (r >= 3) h += b.t.mLow;
+    if (prev) {
+      if (prev.pid === pid) { h += (prev2 && prev2.pid === pid) ? .4 : .25; note = "same"; }
+      else {
+        var d = Math.abs(PBY[prev.pid].kmh - PBY[pid].kmh);
+        if (d >= 30) { h -= .3; note = "kankyu"; } else if (d >= 15) { h -= .12; }
+      }
+      var prel = b.hand === "R" ? prev.c : 4 - prev.c;
+      if (Math.abs(prel - rel) >= 3) { h -= .12; if (!note) note = "yusaburi"; }
+    }
+    h = clamp(h, -1, 1);
+    var corner = (r === 0 || r === 4) && (c === 0 || c === 4);
+    var swingP = inZone ? b.t.swing + (strikes === 2 ? .15 : 0)
+                        : b.t.chase * (corner ? .4 : 1) * ((pid === "FK" || pid === "SL") ? 1.2 : 1) + (strikes === 2 ? .08 : 0);
+    swingP = clamp(swingP, 0, .98);
+    var res = { h: h, note: note, inZone: inZone, swung: false, kind: "" };
+    if (rng() >= swingP) { res.kind = inZone ? "look" : "ball"; return res; }
+    res.swung = true;
+    var pMiss = clamp(.34 - .32 * h, .08, .7);
+    if (!inZone) pMiss = clamp(pMiss + .35, .4, .9);
+    if (rng() < pMiss) { res.kind = "whiff"; return res; }
+    if (rng() < (inZone ? .36 : .5)) { res.kind = "foul"; return res; }
+    var pHit = clamp(.46 + .38 * h, .06, .88); if (!inZone) pHit *= .6;
+    if (rng() < pHit) {
+      var pHR = .1 + .22 * Math.max(0, h);
+      res.kind = rng() < pHR ? "HR" : (rng() < .3 ? "2B" : "1B");
+    } else res.kind = rng() < (pid === "FK" ? .75 : .5) ? "GO" : "FO";
+    return res;
+  }
+
+  // ---- ゲームの状態 ----
+  var S = {};
+  var best = null;
+  try { best = JSON.parse(localStorage.getItem("day006_best")); } catch (e) {}
+  var $ = function (id) { return document.getElementById(id); };
+  var gridEl = $("grid"), gw = $("gw"), cells = [];
+  var selPitch = "ST", selCell = null;
+
+  function dots(el, n, max, cls) {
+    el.innerHTML = "";
+    for (var i = 0; i < max; i++) { var d = document.createElement("span"); d.className = "dot " + cls + (i < n ? " on" : ""); el.appendChild(d); }
+  }
+  function renderBar() {
+    $("inn").textContent = Math.min(S.inning, 3) + "回";
+    dots($("outs"), S.outs, 3, "o"); dots($("bs"), S.b, 3, "b"); dots($("ss"), S.s, 2, "s");
+    $("runs").textContent = S.runs; $("ks").textContent = S.k;
+    var rs = $("bases").querySelectorAll("rect");
+    rs[0].setAttribute("class", S.bases[0] ? "on" : ""); rs[1].setAttribute("class", S.bases[1] ? "on" : ""); rs[2].setAttribute("class", S.bases[2] ? "on" : "");
+  }
+
+  function batterSVG(t) {
+    return "<svg class='batter' viewBox='0 0 70 120' aria-hidden='true'>" +
+      "<rect x='24' y='84' width='9' height='30' rx='4' fill='#3a3a3a'/><rect x='36' y='84' width='9' height='30' rx='4' fill='#3a3a3a'/>" +
+      "<rect x='18' y='40' width='32' height='48' rx='10' fill='" + t.uni + "'/>" +
+      "<circle cx='34' cy='26' r='13' fill='#ffdcb8'/><path d='M20 24 A14 14 0 0 1 48 24 L48 20 A14 14 0 0 0 20 20 Z' fill='" + t.helm + "'/><path d='M20 25 A14 13 0 0 1 48 25 Z' fill='" + t.helm + "'/>" +
+      "<circle cx='30' cy='28' r='1.6' fill='#2b2530'/><circle cx='38' cy='28' r='1.6' fill='#2b2530'/>" +
+      "<g class='bat' style='transform-origin:44px 56px'><rect x='42' y='8' width='5' height='50' rx='2.5' fill='#d9a441'/><circle cx='44' cy='56' r='4' fill='#ffdcb8'/></g></svg>";
+  }
+
+  function newBatter() {
+    var usedT = S.lastType;
+    var t; do { t = pickOf(TYPES); } while (t.id === usedT);
+    S.lastType = t.id;
+    var nm; do { nm = pickOf(NAMES); } while (S.usedNames.indexOf(nm) >= 0 && S.usedNames.length < NAMES.length);
+    S.usedNames.push(nm);
+    S.num++;
+    S.batter = { t: t, name: nm, hand: Math.random() < .75 ? "R" : "L" };
+    S.b = 0; S.s = 0; S.hist = []; S.revealed = false;
+    clearMarks(); renderCard();
+    var L = S.batter.hand === "R";
+    $("slotL").innerHTML = L ? batterSVG(t) : ""; $("slotR").innerHTML = L ? "" : batterSVG(t);
+    var sv = document.querySelector(".batter"); if (sv && !L) sv.style.transform = "scaleX(-1)";
+    $("labL").textContent = L ? "← 内角" : "← 外角"; $("labR").textContent = L ? "外角 →" : "内角 →";
+    setSel(null);
+  }
+  function renderCard() {
+    var B = S.batter;
+    var hs = B.t.hints.map(function (h, i) { return i === 1 && !S.revealed ? "<li class='lock'>？？？(1球投げると分かる)</li>" : "<li>" + h + "</li>"; }).join("");
+    $("card").innerHTML = "<div class='nm'>" + S.num + "人目 " + B.name + " <small>" + (B.hand === "R" ? "右打ち" : "左打ち") + "</small></div><ul>" + hs + "</ul>";
+  }
+  function clearMarks() { Array.prototype.forEach.call(gw.querySelectorAll(".mk,.ballf"), function (e) { e.remove(); }); }
+
+  function setSel(rc) {
+    selCell = rc;
+    cells.forEach(function (b) { b.classList.remove("sel"); b.textContent = ""; });
+    if (rc) { var b = cells[rc[0] * 5 + rc[1]]; b.classList.add("sel"); b.textContent = "🧤"; }
+    $("sign").disabled = !rc || S.busy;
+  }
+  function setPitch(id) {
+    selPitch = id;
+    Array.prototype.forEach.call($("pitches").children, function (b) { b.setAttribute("aria-pressed", b.dataset.id === id ? "true" : "false"); });
+  }
+  function msg(html) { $("msg").innerHTML = html; }
+
+  for (var r = 0; r < 5; r++) for (var c = 0; c < 5; c++) (function (r, c) {
+    var b = document.createElement("button"); b.type = "button"; b.className = "cell" + (r >= 1 && r <= 3 && c >= 1 && c <= 3 ? " zone" : "");
+    b.setAttribute("aria-label", (r >= 1 && r <= 3 && c >= 1 && c <= 3 ? "ストライク" : "ボール球") + " " + (r + 1) + "行" + (c + 1) + "列");
+    b.addEventListener("click", function () { if (!S.busy && !S.over) setSel([r, c]); });
+    gridEl.appendChild(b); cells.push(b);
+  })(r, c);
+  PITCHES.forEach(function (p) {
+    var b = document.createElement("button"); b.type = "button"; b.dataset.id = p.id; b.innerHTML = p.n + "<small>" + p.kmh + "km/h</small>";
+    b.addEventListener("click", function () { if (!S.busy && !S.over) setPitch(p.id); });
+    $("pitches").appendChild(b);
+  });
+
+  // ---- 走者と得点 ----
+  function force() { var B = S.bases; if (B[0] && B[1] && B[2]) S.runs++; if (B[0] && B[1]) B[2] = true; if (B[0]) B[1] = true; B[0] = true; }
+  function out(n) {
+    S.outs += n;
+    if (S.outs >= 3) {
+      S.inning++; S.outs = 0; S.bases = [false, false, false];
+      return true;
+    }
+    return false;
+  }
+
+  // 結果を反映。返り値: { text, endAB, endGame }
+  function apply(pitch, res, shifted) {
+    var kind = res.kind, text = "", ended = false, runsBefore = S.runs, B = S.bases, retired = false;
+    if (kind === "look") { S.s++; text = "見逃しストライク!"; }
+    else if (kind === "whiff") { S.s++; text = res.note === "kankyu" ? "空振り!緩急が効いた!" : "空振り!"; }
+    else if (kind === "foul") { if (S.s < 2) S.s++; text = "ファウル"; }
+    else if (kind === "ball") { S.b++; text = "ボール"; }
+    if (S.s >= 3) { S.k++; text = "<strong>三振!</strong> " + text; ended = true; retired = out(1) || false; }
+    else if (S.b >= 4) { text = "<strong>フォアボール</strong>"; force(); ended = true; }
+    else if (kind === "1B") { S.runs += (B[2] ? 1 : 0) + (B[1] ? 1 : 0); S.bases = [true, B[0], false]; text = "<strong>ヒット!</strong>"; ended = true; }
+    else if (kind === "2B") { S.runs += (B[2] ? 1 : 0) + (B[1] ? 1 : 0); S.bases = [false, true, B[0]]; text = "<strong>ツーベース!</strong>"; ended = true; }
+    else if (kind === "HR") { S.runs += 1 + (B[0] ? 1 : 0) + (B[1] ? 1 : 0) + (B[2] ? 1 : 0); S.bases = [false, false, false]; text = "<strong>ホームラン!!</strong>"; ended = true; }
+    else if (kind === "GO" || kind === "FO") {
+      ended = true;
+      if (kind === "GO" && B[0] && S.outs <= 1 && Math.random() < .35) { B[0] = false; text = "<strong>ゲッツー!</strong>"; retired = out(2); }
+      else if (kind === "FO" && B[2] && S.outs < 2 && Math.random() < .5) { B[2] = false; S.runs++; text = "<strong>犠牲フライ</strong>(1点入った)"; retired = out(1); }
+      else { text = "<strong>" + (kind === "GO" ? "ゴロ、アウト" : "フライ、アウト") + "</strong>"; retired = out(1); }
+    }
+    var scored = S.runs - runsBefore;
+    if (scored > 0 && kind !== "FO") text += " <b>" + scored + "点</b>入った…";
+    if (shifted && !ended) text += "<br><small>(コントロールミスで、ねらいとズレた)</small>";
+    var endGame = S.inning > 3;
+    return { text: text, endAB: ended, endGame: endGame, retired: retired };
+  }
+
+  // ---- 球の動き ----
+  function cellCenter(r, c) {
+    var g = gridEl.getBoundingClientRect(), w = gw.getBoundingClientRect();
+    var cw = (g.width - 6) / 5, ch = (g.height - 6) / 5;
+    return { x: g.left - w.left + 3 + (c + .5) * cw + c * 0, y: g.top - w.top + 3 + (r + .5) * ch };
+  }
+  function flyBall(pid, r, c, done) {
+    var dur = reduce ? 120 : PBY[pid].dur;
+    var el = document.createElement("div"); el.className = "ballf"; gw.appendChild(el);
+    var E = cellCenter(r, c), g = gridEl.getBoundingClientRect(), w = gw.getBoundingClientRect();
+    var S0 = { x: g.left - w.left + g.width / 2, y: g.top - w.top - 6 };
+    var side = S.batter.hand === "R" ? 1 : -1, W = g.width;
+    function pt(t, dx, dy, sc) { return { transform: "translate(" + (S0.x + (E.x - S0.x) * t + dx - 9) + "px," + (S0.y + (E.y - S0.y) * t + dy - 9) + "px) scale(" + sc + ")", offset: t }; }
+    function sc(t) { return .35 + .65 * t; }
+    var kf;
+    if (pid === "SL") kf = [pt(0, 0, 0, sc(0)), pt(.55, -side * W * .1, 0, sc(.55)), pt(1, 0, 0, 1)];
+    else if (pid === "CU") kf = [pt(0, 0, 0, sc(0)), pt(.5, 0, -W * .16, sc(.5)), pt(1, 0, 0, 1)];
+    else if (pid === "FK") kf = [pt(0, 0, 0, sc(0)), pt(.7, 0, -W * .18, sc(.7)), pt(1, 0, 0, 1)];
+    else kf = [pt(0, 0, 0, sc(0)), pt(1, 0, 0, 1)];
+    var an = el.animate(kf, { duration: dur, easing: "linear", fill: "forwards" });
+    an.onfinish = function () { el.remove(); done(); };
+    return dur;
+  }
+  function swingBat(delay) {
+    var bat = document.querySelector(".batter .bat");
+    if (!bat || !bat.animate || reduce) return;
+    bat.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(115deg)" }], { duration: 200, delay: delay, fill: "forwards", easing: "ease-in" });
+  }
+  function resetBat() { var bat = document.querySelector(".batter .bat"); if (bat) bat.getAnimations().forEach(function (a) { a.cancel(); }); }
+
+  function mark(r, c, n, kind) {
+    var m = document.createElement("div"); m.className = "mk"; m.textContent = n;
+    var col = { look: "#e7b416", whiff: "#e7b416", foul: "#e7b416", ball: "#3b9b57" }[kind] || "#d9534f";
+    m.style.background = col; var p = cellCenter(r, c); m.style.left = p.x + "px"; m.style.top = p.y + "px"; gw.appendChild(m);
+  }
+
+  // ---- 1球投げる ----
+  function throwPitch(forceCell) {
+    if (S.busy || S.over || !selCell) return;
+    S.busy = true; $("sign").disabled = true;
+    var pid = selPitch, tr = selCell[0], tc = selCell[1], shifted = false;
+    if (Math.random() < CTRL[pid]) {
+      var dr = 0, dc = 0; while (!dr && !dc) { dr = Math.floor(rnd(-1, 2)); dc = Math.floor(rnd(-1, 2)); }
+      var nr = clamp(tr + dr, 0, 4), nc = clamp(tc + dc, 0, 4);
+      if (nr !== tr || nc !== tc) { tr = nr; tc = nc; shifted = true; }
+    }
+    var prev = S.hist[S.hist.length - 1], prev2 = S.hist[S.hist.length - 2];
+    var res = judge(S.batter, pid, tr, tc, prev, prev2, S.s);
+    msg("ピッチャー、振りかぶって…");
+    resetBat();
+    var dur = PBY[pid].dur; if (reduce) dur = 120;
+    if (res.swung) swingBat(Math.max(0, dur - 140));
+    flyBall(pid, tr, tc, function () {
+      S.hist.push({ pid: pid, r: tr, c: tc });
+      mark(tr, tc, S.hist.length, res.kind);
+      var wasOver = S.over;
+      var out_ = apply(PBY[pid], res, shifted);
+      if (!S.revealed) { S.revealed = true; renderCard(); }
+      renderBar(); msg(out_.text);
+      setSel(null);
+      setTimeout(function () {
+        if (out_.endGame) { finish(); return; }
+        if (out_.endAB) { newBatter(); }
+        S.busy = false; renderBar();
+        if (!out_.endAB) msg("つぎのサインを出そう。");
+        else msg("つぎのバッター! まずはクセをチェック。");
+      }, out_.endAB ? 1500 : 1000);
+    });
+  }
+  $("sign").addEventListener("click", function () { throwPitch(); });
+
+  function rating(runs) { return runs === 0 ? "完封!エースを支える名キャッチャー" : runs <= 2 ? "好リード!" : runs <= 4 ? "まずまずのリード" : "ちょっと打たれすぎ…"; }
+  function finish() {
+    S.over = true; S.busy = true;
+    var isBest = !best || S.runs < best.r || (S.runs === best.r && S.k > best.k);
+    if (isBest) { best = { r: S.runs, k: S.k }; try { localStorage.setItem("day006_best", JSON.stringify(best)); } catch (e) {} }
+    $("oTitle").textContent = "試合終了!";
+    $("oMsg").innerHTML = "失点 " + S.runs + " ・ 奪三振 " + S.k + "<br>" + rating(S.runs) + (isBest ? "<br>★ベスト記録!" : "<br>ベスト: 失点" + best.r + " / 奪三振" + best.k);
+    $("over").className = "over show";
+  }
+
+  function start() {
+    S = { inning: 1, outs: 0, b: 0, s: 0, runs: 0, k: 0, bases: [false, false, false], hist: [], busy: false, over: false, num: 0, usedNames: [], lastType: "", revealed: false };
+    $("over").className = "over";
+    setPitch("ST"); newBatter(); renderBar(); setSel(null);
+    msg("ストライクゾーン(黄色い9マス)のどこに投げさせる?");
+  }
+  $("again").addEventListener("click", start);
+  start();
+  if (location.hash === "#test") window.__game = {
+    S: function () { return S; }, judge: judge, TYPES: TYPES, PITCHES: PITCHES,
+    sel: function (pid, r, c) { setPitch(pid); setSel([r, c]); }, go: function () { throwPitch(); }
+  };
+</script>
+</body>
+</html>
